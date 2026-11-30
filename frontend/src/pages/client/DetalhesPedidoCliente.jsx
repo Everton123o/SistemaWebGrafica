@@ -79,7 +79,7 @@ export function DetalhesPedidoCliente() {
       </div>
 
       {/* Main Order Header */}
-      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-2xs space-y-4">
+      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
           <div>
             <div className="flex items-center gap-3">
@@ -161,7 +161,7 @@ export function DetalhesPedidoCliente() {
           </div>
 
           {/* Operator's Feedback & Motivo */}
-          <div className="bg-white rounded-xl p-4 border border-rose-200 shadow-2xs space-y-2">
+          <div className="bg-white rounded-xl p-4 border border-rose-200 shadow-sm space-y-2">
             <div className="flex items-center justify-between text-xs font-bold text-rose-900 border-b border-rose-100 pb-2">
               <span>Motivo: <strong className="text-rose-700">{latestArt?.rejectionReason || 'Arquivo fora dos padrões de impressão'}</strong></span>
               <span className="text-[11px] text-gray-400 font-normal">
@@ -175,7 +175,7 @@ export function DetalhesPedidoCliente() {
           </div>
 
           {/* Form to submit Arte v2 / v3 */}
-          <form onSubmit={handleSubmitCorrection} className="bg-white rounded-xl p-5 border border-rose-200 shadow-2xs space-y-4">
+          <form onSubmit={handleSubmitCorrection} className="bg-white rounded-xl p-5 border border-rose-200 shadow-sm space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-gray-800 flex items-center gap-1.5">
               <UploadCloud className="w-4 h-4 text-rose-600" />
               <span>Enviar Nova Versão da Arte (Arte v{order.artVersions.length + 1})</span>
@@ -232,7 +232,7 @@ export function DetalhesPedidoCliente() {
       {/* ============================================================ */}
       {/* ARTWORK VERSIONS HISTORY TABLE & PREVIEWS */}
       {/* ============================================================ */}
-      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-2xs space-y-4">
+      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm space-y-4">
         <div className="flex items-center justify-between border-b border-gray-100 pb-3">
           <div>
             <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider flex items-center gap-2">
@@ -261,7 +261,7 @@ export function DetalhesPedidoCliente() {
               }`}
             >
               <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-lg bg-white border border-gray-200 flex items-center justify-center font-black text-xs text-gray-800 shadow-2xs">
+                <div className="w-10 h-10 rounded-lg bg-white border border-gray-200 flex items-center justify-center font-black text-xs text-gray-800 shadow-sm">
                   v{art.version}
                 </div>
                 <div>
@@ -306,7 +306,7 @@ export function DetalhesPedidoCliente() {
       {/* ============================================================ */}
       {/* TIMELINE OF ORDER PROGRESS */}
       {/* ============================================================ */}
-      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-2xs">
+      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm">
         <OrderTimeline timeline={order.timeline} />
       </div>
 

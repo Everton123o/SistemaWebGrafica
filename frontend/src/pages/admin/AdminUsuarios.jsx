@@ -71,7 +71,7 @@ export function AdminUsuarios() {
     <div className="space-y-6">
       
       {/* Header */}
-      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-2xs">
+      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
@@ -85,7 +85,7 @@ export function AdminUsuarios() {
 
           <button
             onClick={handleOpenCreate}
-            className="px-4 py-2.5 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-bold text-xs transition shadow-xs flex items-center gap-1.5 self-start md:self-auto"
+            className="px-4 py-2.5 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5 self-start md:self-auto"
           >
             <UserPlus className="w-4 h-4" />
             <span>Novo Usuário</span>
@@ -114,7 +114,7 @@ export function AdminUsuarios() {
       </div>
 
       {/* Users Table */}
-      <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-2xs">
+      <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-gray-50/80 border-b border-gray-200 text-gray-500 font-bold uppercase tracking-wider text-[10px]">

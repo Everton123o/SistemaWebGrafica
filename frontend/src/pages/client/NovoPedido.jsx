@@ -130,7 +130,7 @@ export function NovoPedido() {
         <div className="lg:col-span-7 space-y-6">
           
           {/* Service Header Info */}
-          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs">
+          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
             <div className="flex items-start gap-4">
               <img
                 src={service.image}
@@ -162,7 +162,7 @@ export function NovoPedido() {
           </div>
 
           {/* Dynamic Requirements Form */}
-          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs space-y-5">
+          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-5">
             <div className="border-b border-gray-100 pb-3">
               <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wider flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-brand-cyan" />
@@ -236,7 +236,7 @@ export function NovoPedido() {
           </div>
 
           {/* Artwork Upload Section */}
-          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs">
+          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
             <FileUploadZone
               selectedFile={uploadedFile}
               onFileSelect={(file) => setUploadedFile(file)}

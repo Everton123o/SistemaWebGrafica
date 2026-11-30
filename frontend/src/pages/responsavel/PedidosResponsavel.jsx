@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { OrderStatusBadge } from '../../components/common/Badge';
-import { Search, Filter, Eye, ArrowUpDown, AlertTriangle, FileText, CheckCircle2 } from 'lucide-react';
+import { Search, Eye, AlertTriangle, FileText } from 'lucide-react';
 
 export function PedidosResponsavel() {
-  const { orders, navigateTo } = useApp();
-  const [statusFilter, setStatusFilter] = useState('TODOS');
+  const { orders, navigateTo, respOrderFilter: statusFilter, setRespOrderFilter: setStatusFilter } = useApp();
   const [searchTerm, setSearchTerm] = useState('');
   const [onlyWithPendencies, setOnlyWithPendencies] = useState(false);
 
@@ -23,7 +22,7 @@ export function PedidosResponsavel() {
     <div className="space-y-6">
       
       {/* Header */}
-      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-2xs">
+      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
@@ -69,7 +68,7 @@ export function PedidosResponsavel() {
                 onClick={() => setStatusFilter(tab.id)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
                   statusFilter === tab.id
-                    ? 'bg-brand-navy text-white shadow-xs'
+                    ? 'bg-brand-navy text-white shadow-sm'
                     : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
                 }`}
               >
@@ -94,7 +93,7 @@ export function PedidosResponsavel() {
       </div>
 
       {/* Orders Table */}
-      <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-2xs">
+      <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-gray-50/80 border-b border-gray-200 text-gray-500 font-bold uppercase tracking-wider text-[10px]">
@@ -173,7 +172,7 @@ export function PedidosResponsavel() {
                       <td className="py-3.5 px-4 text-center">
                         <button
                           onClick={() => navigateTo('resp-analise', { orderId: order.id })}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-bold text-xs shadow-2xs transition"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-bold text-xs shadow-sm transition"
                           title="Abrir estação de análise e validação técnica"
                         >
                           <Eye className="w-3.5 h-3.5" />

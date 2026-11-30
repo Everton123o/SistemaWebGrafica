@@ -170,7 +170,7 @@ export function AdminServicos() {
     <div className="space-y-6">
       
       {/* Header */}
-      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-2xs">
+      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
@@ -184,7 +184,7 @@ export function AdminServicos() {
 
           <button
             onClick={handleOpenCreateService}
-            className="px-4 py-2.5 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-bold text-xs transition shadow-xs flex items-center gap-1.5 self-start md:self-auto"
+            className="px-4 py-2.5 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5 self-start md:self-auto"
           >
             <Plus className="w-4 h-4" />
             <span>Novo Serviço</span>
@@ -201,7 +201,7 @@ export function AdminServicos() {
           return (
             <div
               key={service.id}
-              className={`bg-white rounded-2xl border p-5 shadow-2xs transition flex flex-col justify-between ${
+              className={`bg-white rounded-2xl border p-5 shadow-sm transition flex flex-col justify-between ${
                 isInactive ? 'opacity-60 border-gray-200 bg-gray-50' : 'border-gray-200/90 hover:shadow-sm'
               }`}
             >
@@ -426,7 +426,7 @@ export function AdminServicos() {
         <div className="space-y-5 text-xs">
           
           <div className="bg-blue-50 text-blue-900 p-3.5 rounded-xl border border-blue-200">
-            <p className="font-bold">Regra de Requisitos Dinâmicos (.harness):</p>
+            <p className="font-bold">Regra de Requisitos Dinâmicos:</p>
             <p className="text-[11px] text-blue-800 mt-0.5">
               Os campos habilitados abaixo definirão exatamente quais opções o cliente precisará preencher ao solicitar este serviço (ex: Banner exige largura/altura/lona; Cartão exige papel/cantos; etc.).
             </p>
@@ -441,7 +441,7 @@ export function AdminServicos() {
             {Object.entries(currentRequirements).map(([key, config]) => (
               <div
                 key={key}
-                className="p-3 bg-white rounded-xl border border-gray-200 flex items-center justify-between gap-4 shadow-2xs"
+                className="p-3 bg-white rounded-xl border border-gray-200 flex items-center justify-between gap-4 shadow-sm"
               >
                 <div className="flex items-center gap-3">
                   <input

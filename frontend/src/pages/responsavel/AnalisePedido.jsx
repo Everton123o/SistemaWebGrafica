@@ -142,7 +142,7 @@ export function AnalisePedido() {
       </div>
 
       {/* Main Order Header & Action Bar */}
-      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-2xs space-y-5">
+      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-gray-100 pb-4">
           <div>
             <div className="flex items-center gap-3">
@@ -169,7 +169,7 @@ export function AnalisePedido() {
             {/* Solicitar Correção */}
             <button
               onClick={() => setIsCorrectionModalOpen(true)}
-              className="px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs flex items-center gap-1.5 transition shadow-2xs"
+              className="px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs flex items-center gap-1.5 transition shadow-sm"
             >
               <AlertTriangle className="w-4 h-4 text-rose-600" />
               <span>Solicitar Correção</span>
@@ -178,7 +178,7 @@ export function AnalisePedido() {
             {/* Aprovar Arte */}
             <button
               onClick={() => setIsApprovalModalOpen(true)}
-              className="px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs flex items-center gap-1.5 transition shadow-2xs"
+              className="px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs flex items-center gap-1.5 transition shadow-sm"
             >
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
               <span>Aprovar Arte</span>
@@ -199,7 +199,7 @@ export function AnalisePedido() {
               disabled={!canReleaseToProduction}
               className={`px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-md transition-all ${
                 canReleaseToProduction
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white scale-102 hover:scale-105 animate-pulse'
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white scale-[1.02] hover:scale-105 animate-pulse'
                   : 'bg-gray-200 text-gray-400 cursor-not-allowed'
               }`}
               title={
@@ -252,7 +252,7 @@ export function AnalisePedido() {
         <div className="lg:col-span-7 space-y-6">
           
           {/* File Metadata Card */}
-          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs space-y-4">
+          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-800 flex items-center gap-2">
                 <FileText className="w-4 h-4 text-brand-navy" />
@@ -295,7 +295,7 @@ export function AnalisePedido() {
 
             {/* Visual Preview */}
             <div className="border border-gray-200 rounded-xl p-4 bg-gray-950 text-white flex flex-col items-center justify-center min-h-[220px] relative overflow-hidden">
-              <div className="absolute inset-0 bg-radial-gradient from-white/10 to-transparent opacity-20 pointer-events-none"></div>
+              <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent opacity-20 pointer-events-none"></div>
               
               <div className="w-36 h-36 border-2 border-dashed border-brand-cyan/60 rounded-lg flex items-center justify-center bg-gray-900 shadow-xl relative">
                 <span className="absolute top-1 left-1 text-[9px] text-brand-cyan font-mono">Linha de Sangria (+3mm)</span>
@@ -346,7 +346,7 @@ export function AnalisePedido() {
           </div>
 
           {/* Artwork Version History */}
-          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs space-y-4">
+          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-gray-800 border-b border-gray-100 pb-2">
               Histórico de Versões da Arte (Controle de Auditoria)
             </h3>
@@ -397,7 +397,7 @@ export function AnalisePedido() {
         <div className="lg:col-span-5 space-y-6">
           
           {/* Detailed Budget Breakdown Card */}
-          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs space-y-4">
+          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-800 flex items-center gap-2">
                 <DollarSign className="w-4 h-4 text-emerald-600" />
@@ -438,7 +438,7 @@ export function AnalisePedido() {
           </div>
 
           {/* Timeline of Order */}
-          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs">
+          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
             <OrderTimeline timeline={order.timeline} />
           </div>
 

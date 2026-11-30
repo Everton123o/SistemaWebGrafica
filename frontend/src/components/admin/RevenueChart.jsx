@@ -130,7 +130,7 @@ export function RevenueChart({ orders = [], total = 0, markup = 0 }) {
   };
 
   return (
-    <section className="revenue-card rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs" aria-labelledby="revenue-title">
+    <section className="revenue-card rounded-2xl border border-gray-200 bg-white p-5 shadow-sm" aria-labelledby="revenue-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p id="revenue-title" className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Faturamento Total</p>

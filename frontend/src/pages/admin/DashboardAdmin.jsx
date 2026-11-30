@@ -55,7 +55,7 @@ export function DashboardAdmin() {
         
         {/* Faturamento Total com o card elástico e interativo PullToRefresh / Bencho */}
         <div className="sm:col-span-2 lg:col-span-2">
-          <div className="rounded-2xl border border-gray-200/90 bg-white p-2 shadow-2xs">
+          <div className="rounded-2xl border border-gray-200/90 bg-white p-2 shadow-sm">
             <div className="px-3 pt-3 pb-1 flex items-center justify-between">
               <div>
                 <span className="text-[10px] font-bold uppercase text-gray-400 tracking-wider">Faturamento Total</span>
@@ -73,7 +73,7 @@ export function DashboardAdmin() {
         {/* Pedidos em Andamento */}
         <div
           onClick={() => navigateTo('resp-pedidos')}
-          className="bg-white rounded-2xl border border-gray-200 p-5 shadow-2xs cursor-pointer hover:border-brand-navy transition"
+          className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm cursor-pointer hover:border-brand-navy transition"
         >
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase text-gray-400 tracking-wider">Pedidos Ativos</span>
@@ -90,7 +90,7 @@ export function DashboardAdmin() {
         {/* Clientes Cadastrados */}
         <div
           onClick={() => navigateTo('admin-clientes')}
-          className="bg-white rounded-2xl border border-gray-200 p-5 shadow-2xs cursor-pointer hover:border-brand-navy transition"
+          className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm cursor-pointer hover:border-brand-navy transition"
         >
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase text-gray-400 tracking-wider">Clientes Cadastrados</span>
@@ -107,7 +107,7 @@ export function DashboardAdmin() {
         {/* Serviços no Catálogo */}
         <div
           onClick={() => navigateTo('admin-servicos')}
-          className="bg-white rounded-2xl border border-gray-200 p-5 shadow-2xs cursor-pointer hover:border-brand-navy transition"
+          className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm cursor-pointer hover:border-brand-navy transition"
         >
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase text-gray-400 tracking-wider">Serviços Ativos</span>
@@ -127,7 +127,7 @@ export function DashboardAdmin() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         
         {/* Module 1: Usuários */}
-        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs flex flex-col justify-between">
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col justify-between">
           <div>
             <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center mb-3">
               <Users className="w-5 h-5" />
@@ -147,7 +147,7 @@ export function DashboardAdmin() {
         </div>
 
         {/* Module 2: Serviços e Requisitos */}
-        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs flex flex-col justify-between">
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col justify-between">
           <div>
             <div className="w-10 h-10 rounded-xl bg-blue-100 text-brand-navy flex items-center justify-center mb-3">
               <Tag className="w-5 h-5" />
@@ -167,7 +167,7 @@ export function DashboardAdmin() {
         </div>
 
         {/* Module 3: Preços e Margens */}
-        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs flex flex-col justify-between">
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col justify-between">
           <div>
             <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-3">
               <DollarSign className="w-5 h-5" />

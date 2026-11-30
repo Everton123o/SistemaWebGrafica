@@ -11,8 +11,23 @@ import {
 const AppContext = createContext();
 
 const ROLE_HOME_VIEW = {
-    CLIENTE: 'home', RESPONSAVEL_GRAFICA: 'resp-dashboard', ADMINISTRADOR: 'admin-dashboard'
-  };
+  CLIENTE: 'home',
+  RESPONSAVEL_GRAFICA: 'resp-dashboard',
+  ADMINISTRADOR: 'admin-dashboard'
+};
+
+const VALID_VIEWS = [
+  'home', 'catalogo', 'novo-pedido', 'meus-pedidos', 'detalhes-pedido-cliente', 'carrinho',
+  'resp-dashboard', 'resp-pedidos', 'resp-analise', 'resp-producao',
+  'admin-dashboard', 'admin-usuarios', 'admin-clientes', 'admin-servicos', 'admin-precos',
+  'login', 'cadastro'
+];
+
+const getInitialView = () => {
+  if (typeof window === 'undefined') return 'home';
+  const hashView = window.location.hash.replace(/^#/, '');
+  return VALID_VIEWS.includes(hashView) ? hashView : 'home';
+};
 
 export function AppProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
@@ -20,9 +35,11 @@ export function AppProvider({ children }) {
   const currentRole = currentUser?.role || 'CLIENTE';
 
   // Navigation
-  const [currentView, setCurrentView] = useState('home');
+  const [currentView, setCurrentView] = useState(getInitialView);
   const [selectedOrderId, setSelectedOrderId] = useState('PRP-1042');
   const [selectedServiceId, setSelectedServiceId] = useState(1);
+  const [catalogCategory, setCatalogCategory] = useState('TODOS');
+  const [respOrderFilter, setRespOrderFilter] = useState('TODOS');
   const [searchQuery, setSearchQuery] = useState('');
   
   // Data states
@@ -61,16 +78,32 @@ export function AppProvider({ children }) {
           const user = mapUser(await authApi.me());
           if (active) {
             setCurrentUser(user);
-            setCurrentView(ROLE_HOME_VIEW[user.role]);
+            const currentHash = window.location.hash.replace(/^#/, '');
+            if (!VALID_VIEWS.includes(currentHash) || currentHash === 'login' || currentHash === 'cadastro') {
+              const homeView = ROLE_HOME_VIEW[user.role];
+              setCurrentView(homeView);
+              window.location.hash = homeView;
+            }
           }
         }
       } catch { clearToken(); }
       finally { if (active) setAuthLoading(false); }
     };
     restore();
-    const expired = () => { Object.keys(localStorage).filter((key) => key.startsWith('printpro_')).forEach((key) => localStorage.removeItem(key)); setCurrentUser(null); setCart([]); setOrders([]); setClients([]); setUsers([]); setCurrentView('login'); };
+    const expired = () => { Object.keys(localStorage).filter((key) => key.startsWith('printpro_')).forEach((key) => localStorage.removeItem(key)); setCurrentUser(null); setCart([]); setOrders([]); setClients([]); setUsers([]); setCurrentView('login'); window.location.hash = 'login'; };
+    const handleHashChange = () => {
+      const hashView = window.location.hash.replace(/^#/, '');
+      if (VALID_VIEWS.includes(hashView)) {
+        setCurrentView(hashView);
+      }
+    };
     window.addEventListener('auth:expired', expired);
-    return () => { active = false; window.removeEventListener('auth:expired', expired); };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => {
+      active = false;
+      window.removeEventListener('auth:expired', expired);
+      window.removeEventListener('hashchange', handleHashChange);
+    };
   }, []);
 
   useEffect(() => {
@@ -153,6 +186,15 @@ export function AppProvider({ children }) {
   const navigateTo = (view, extraParams = {}) => {
     if (extraParams.orderId) setSelectedOrderId(extraParams.orderId);
     if (extraParams.serviceId) setSelectedServiceId(extraParams.serviceId);
+    if (view === 'catalogo') {
+      setCatalogCategory(extraParams.category || 'TODOS');
+    }
+    if (view === 'resp-pedidos') {
+      setRespOrderFilter(extraParams.filter || 'TODOS');
+    }
+    if (typeof window !== 'undefined' && window.location.hash !== `#${view}`) {
+      window.location.hash = view;
+    }
     setCurrentView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -615,6 +657,7 @@ export function AppProvider({ children }) {
         register,
         logout,
         currentRole,
+        ROLE_HOME_VIEW,
         authLoading,
         currentView,
         navigateTo,
@@ -622,6 +665,10 @@ export function AppProvider({ children }) {
         setSelectedOrderId,
         selectedServiceId,
         setSelectedServiceId,
+        catalogCategory,
+        setCatalogCategory,
+        respOrderFilter,
+        setRespOrderFilter,
         searchQuery,
         setSearchQuery,
         services,

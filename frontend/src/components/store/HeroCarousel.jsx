@@ -84,7 +84,7 @@ export function HeroCarousel() {
       <div className={`relative min-h-[360px] sm:min-h-[420px] flex items-center bg-gradient-to-r ${current.bgGradient} transition-all duration-700 ease-in-out px-6 sm:px-12 py-10`}>
         
         {/* Background Decorative Graphic Elements */}
-        <div className="absolute inset-0 bg-radial-gradient from-white/5 to-transparent opacity-30 pointer-events-none"></div>
+        <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-30 pointer-events-none"></div>
         <div className="absolute -right-20 -bottom-20 w-96 h-96 bg-brand-cyan/10 rounded-full blur-3xl pointer-events-none"></div>
         <div className="absolute -left-20 -top-20 w-96 h-96 bg-brand-magenta/10 rounded-full blur-3xl pointer-events-none"></div>
 
@@ -151,7 +151,7 @@ export function HeroCarousel() {
         {/* Carousel Navigation Arrows */}
         <button
           onClick={prevSlide}
-          className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center backdrop-blur-xs transition border border-white/10"
+          className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center backdrop-blur-sm transition border border-white/10"
           aria-label="Slide anterior"
         >
           <ChevronLeft className="w-5 h-5" />
@@ -159,7 +159,7 @@ export function HeroCarousel() {
 
         <button
           onClick={nextSlide}
-          className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center backdrop-blur-xs transition border border-white/10"
+          className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center backdrop-blur-sm transition border border-white/10"
           aria-label="Próximo slide"
         >
           <ChevronRight className="w-5 h-5" />

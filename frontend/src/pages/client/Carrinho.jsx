@@ -50,7 +50,7 @@ export function Carrinho() {
             {cart.map(item => (
               <div
                 key={item.cartId}
-                className="bg-white rounded-2xl border border-gray-200 p-4 shadow-2xs flex items-center justify-between gap-4"
+                className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm flex items-center justify-between gap-4"
               >
                 <div className="flex items-center gap-3">
                   <img
@@ -147,7 +147,7 @@ export function Carrinho() {
               {/* Checkout Button */}
               <button
                 onClick={handleFinalizeOrders}
-                className="w-full py-3.5 px-4 rounded-xl bg-[#ffdd00] hover:bg-[#ffe633] text-gray-950 font-black text-xs sm:text-sm transition-all transform hover:scale-102 shadow-md flex items-center justify-center gap-2"
+                className="w-full py-3.5 px-4 rounded-xl bg-[#ffdd00] hover:bg-[#ffe633] text-gray-950 font-black text-xs sm:text-sm transition-all transform hover:scale-[1.02] shadow-md flex items-center justify-center gap-2"
               >
                 <span>Finalizar Pedido com Envio de Arte</span>
                 <ArrowRight className="w-4 h-4" />

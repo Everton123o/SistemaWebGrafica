@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Search, ShoppingCart, MessageCircle, User, Bell, Package, ChevronRight, LogOut } from 'lucide-react';
+import { Search, ShoppingCart, MessageCircle, User, Package, LogOut, X } from 'lucide-react';
 
 export function GivHeader() {
   const {
     currentRole,
-    currentView,
     navigateTo,
     services,
     orders,
@@ -16,6 +15,7 @@ export function GivHeader() {
 
   const [localSearch, setLocalSearch] = useState('');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
   // Filter services for quick search
   const filteredServices = localSearch.trim()
@@ -28,31 +28,101 @@ export function GivHeader() {
 
   const handleSelectSearchedService = (serviceId) => {
     setShowSearchDropdown(false);
+    setMobileSearchOpen(false);
     setLocalSearch('');
     navigateTo('novo-pedido', { serviceId });
+  };
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    const term = localSearch.trim().toLowerCase();
+    if (!term) {
+      navigateTo('catalogo');
+      return;
+    }
+    const exactMatch = filteredServices.find(s => s.name.toLowerCase() === term);
+    if (exactMatch) {
+      handleSelectSearchedService(exactMatch.id);
+      return;
+    }
+    setShowSearchDropdown(false);
+    setMobileSearchOpen(false);
+    navigateTo('catalogo');
   };
 
   // Pending corrections badge count for Client
   const pendingCorrectionsCount = orders.filter(o => o.status === 'AGUARDANDO_CORRECAO').length;
 
-  return (
-    <header className="w-full bg-white border-b border-gray-200 sticky top-0 z-40 shadow-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5">
-        <div className="flex items-center justify-between gap-4">
+  const renderSearchDropdown = () => {
+    if (!showSearchDropdown || !localSearch.trim()) return null;
+    return (
+      <>
+        <div
+          className="fixed inset-0 z-30"
+          onClick={() => setShowSearchDropdown(false)}
+        />
+        <div className="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl shadow-2xl border border-gray-100 p-2 z-40 max-h-96 overflow-y-auto">
+          <div className="px-3 py-1.5 text-xs font-bold text-gray-400 uppercase tracking-wider">
+            Produtos Encontrados
+          </div>
+          {filteredServices.length > 0 ? (
+            filteredServices.map(service => (
+              <button
+                key={service.id}
+                type="button"
+                onClick={() => handleSelectSearchedService(service.id)}
+                className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-50 transition text-left"
+              >
+                <div className="flex items-center gap-3">
+                  <img
+                    src={service.image}
+                    alt={service.name}
+                    className="w-10 h-10 rounded-lg object-cover border border-gray-100"
+                  />
+                  <div>
+                    <p className="text-sm font-semibold text-gray-900 leading-snug">
+                      {service.name}
+                    </p>
+                    <span className="text-xs text-brand-navy/80 font-medium">
+                      {service.category}
+                    </span>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <span className="text-xs text-gray-400 block">A partir de</span>
+                  <span className="text-sm font-bold text-emerald-600">
+                    R$ {service.priceFrom.toFixed(2).replace('.', ',')}
+                  </span>
+                </div>
+              </button>
+            ))
+          ) : (
+            <div className="p-4 text-center text-sm text-gray-500">
+              Nenhum produto gráfico encontrado com "{localSearch}".
+            </div>
+          )}
+        </div>
+      </>
+    );
+  };
 
+  return (
+    <header className="w-full bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5">
+        <div className="flex items-center justify-between gap-3 sm:gap-4">
           {/* Brand Logo: PrintPro Gráfica */}
           <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={() => navigateTo('home')}
               className="flex items-center gap-3 text-left group focus:outline-none"
             >
-              <div className="relative w-12 h-12 rounded-xl bg-black p-1 flex items-center justify-center shadow-md overflow-hidden border border-gray-800 group-hover:scale-105 transition-transform">
+              <div className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-black p-1 flex items-center justify-center shadow-md overflow-hidden border border-gray-800 group-hover:scale-105 transition-transform">
                 <img
                   src="/logo-printpro.jpg"
                   alt="Logo PrintPro Gráfica"
                   className="w-full h-full object-contain"
                   onError={(e) => {
-                    // Fallback to SVG CMYK diamond if file load fails
                     e.target.style.display = 'none';
                   }}
                 />
@@ -61,21 +131,15 @@ export function GivHeader() {
                 <span className="text-xl sm:text-2xl font-black tracking-tight text-gray-900 leading-none">
                   PRINT<span className="text-brand-cyan">PRO</span>
                 </span>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-brand-navy">
-                    GRÁFICA
-                  </span>
-                  {/*<span className="inline-block w-1.5 h-1.5 rounded-full bg-brand-magenta"></span>*/}
-                  {/*<span className="text-[9px] text-gray-400 font-medium hidden sm:inline">*/}
-                  {/*  Delmiro Gouveia - AL*/}
-                  {/*</span>*/}
-                </div>
+                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-brand-navy mt-0.5">
+                  GRÁFICA
+                </span>
               </div>
             </button>
           </div>
 
-          {/* Central Search Bar (GIV Online style) */}
-          <div className="flex-1 max-w-2xl relative hidden md:block">
+          {/* Central Search Bar (Desktop) */}
+          <form onSubmit={handleSearchSubmit} className="flex-1 max-w-2xl relative hidden md:block">
             <div className="relative">
               <input
                 type="search"
@@ -89,67 +153,29 @@ export function GivHeader() {
                 className="w-full pl-4 pr-12 py-2.5 rounded-full bg-gray-50 border border-gray-300 focus:bg-white focus:border-brand-navy focus:ring-2 focus:ring-brand-cyan/20 text-sm transition outline-none"
               />
               <button
-                type="button"
-                className="absolute right-1.5 top-1.5 bottom-1.5 px-3.5 bg-brand-navy hover:bg-brand-dark text-white rounded-full flex items-center justify-center transition shadow-xs"
+                type="submit"
+                className="absolute right-1.5 top-1.5 bottom-1.5 px-3.5 bg-brand-navy hover:bg-brand-dark text-white rounded-full flex items-center justify-center transition shadow-sm"
                 title="Buscar produtos"
+                aria-label="Buscar produtos"
               >
                 <Search className="w-4 h-4 text-white" />
               </button>
             </div>
-
-            {/* Live Search Autocomplete Dropdown */}
-            {showSearchDropdown && localSearch.trim() && (
-              <>
-                <div
-                  className="fixed inset-0 z-30"
-                  onClick={() => setShowSearchDropdown(false)}
-                />
-                <div className="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl shadow-2xl border border-gray-100 p-2 z-40 max-h-96 overflow-y-auto">
-                  <div className="px-3 py-1.5 text-xs font-bold text-gray-400 uppercase tracking-wider">
-                    Produtos Encontrados
-                  </div>
-                  {filteredServices.length > 0 ? (
-                    filteredServices.map(service => (
-                      <button
-                        key={service.id}
-                        onClick={() => handleSelectSearchedService(service.id)}
-                        className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-50 transition text-left"
-                      >
-                        <div className="flex items-center gap-3">
-                          <img
-                            src={service.image}
-                            alt={service.name}
-                            className="w-10 h-10 rounded-lg object-cover border border-gray-100"
-                          />
-                          <div>
-                            <p className="text-sm font-semibold text-gray-900 leading-snug">
-                              {service.name}
-                            </p>
-                            <span className="text-xs text-brand-navy/80 font-medium">
-                              {service.category}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <span className="text-xs text-gray-400 block">A partir de</span>
-                          <span className="text-sm font-bold text-emerald-600">
-                            R$ {service.priceFrom.toFixed(2).replace('.', ',')}
-                          </span>
-                        </div>
-                      </button>
-                    ))
-                  ) : (
-                    <div className="p-4 text-center text-sm text-gray-500">
-                      Nenhum produto gráfico encontrado com "{localSearch}".
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
+            {renderSearchDropdown()}
+          </form>
 
           {/* Right Action Buttons */}
-          <div className="flex items-center gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3">
+            {/* Mobile Search Toggle */}
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen(prev => !prev)}
+              className="md:hidden p-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 transition"
+              aria-label="Buscar produtos"
+              aria-expanded={mobileSearchOpen}
+            >
+              {mobileSearchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
+            </button>
 
             {/* WhatsApp Contact */}
             <a
@@ -164,47 +190,49 @@ export function GivHeader() {
               </div>
               <div className="text-left leading-tight">
                 <span className="block text-[10px] text-emerald-600 font-normal">WhatsApp DG</span>
-                <span className="font-bold text-xs">(82) 9 998244632</span>
+                <span className="font-bold text-xs">(82) 99824-4632</span>
               </div>
             </a>
 
-            {/*/!* User / Orders Indicator *!/*/}
-            {/*{currentRole === 'CLIENTE' ? (*/}
-            {/*  <button*/}
-            {/*    onClick={() => navigateTo('meus-pedidos')}*/}
-            {/*    className="flex items-center gap-2 px-3 py-1.5 rounded-full hover:bg-gray-100 text-gray-700 transition relative"*/}
-            {/*    title="Acompanhar meus pedidos"*/}
-            {/*  >*/}
-            {/*    <div className="w-8 h-8 rounded-full bg-gray-100 border border-gray-200 flex items-center justify-center text-gray-700">*/}
-            {/*      <Package className="w-4 h-4 text-brand-navy" />*/}
-            {/*    </div>*/}
-            {/*    <div className="hidden sm:block text-left text-xs leading-tight">*/}
-            {/*      <span className="text-gray-500 block text-[10px]">Área do Cliente</span>*/}
-            {/*      <span className="font-bold text-gray-900">Meus Pedidos</span>*/}
-            {/*    </div>*/}
-            {/*    {pendingCorrectionsCount > 0 && (*/}
-            {/*      <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white animate-bounce">*/}
-            {/*        {pendingCorrectionsCount}*/}
-            {/*      </span>*/}
-            {/*    )}*/}
-            {/*  </button>*/}
-            {/*) : currentRole === 'RESPONSAVEL_GRAFICA' ? (*/}
-            {/*  <button*/}
-            {/*    onClick={() => navigateTo('resp-dashboard')}*/}
-            {/*    className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 font-semibold text-xs"*/}
-            {/*  >*/}
-            {/*    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>*/}
-            {/*    <span>Painel Técnico Operador</span>*/}
-            {/*  </button>*/}
-            {/*) : (*/}
-            {/*  <button*/}
-            {/*    onClick={() => navigateTo('admin-dashboard')}*/}
-            {/*    className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-purple-50 border border-purple-200 text-purple-900 font-semibold text-xs"*/}
-            {/*  >*/}
-            {/*    <span className="w-2 h-2 rounded-full bg-purple-500 animate-pulse"></span>*/}
-            {/*    <span>Painel Administrativo</span>*/}
-            {/*  </button>*/}
-            {/*)}*/}
+            {/* Role quick access pill when logged in */}
+            {currentUser && currentRole === 'CLIENTE' && (
+              <button
+                type="button"
+                onClick={() => navigateTo('meus-pedidos')}
+                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-800 font-semibold text-xs transition relative"
+                title="Acompanhar meus pedidos"
+              >
+                <Package className="w-3.5 h-3.5 text-brand-navy" />
+                <span>Meus Pedidos</span>
+                {pendingCorrectionsCount > 0 && (
+                  <span className="flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white">
+                    {pendingCorrectionsCount}
+                  </span>
+                )}
+              </button>
+            )}
+
+            {currentUser && currentRole === 'RESPONSAVEL_GRAFICA' && (
+              <button
+                type="button"
+                onClick={() => navigateTo('resp-dashboard')}
+                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-semibold text-xs transition"
+              >
+                <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                <span>Painel Operador</span>
+              </button>
+            )}
+
+            {currentUser && currentRole === 'ADMINISTRADOR' && (
+              <button
+                type="button"
+                onClick={() => navigateTo('admin-dashboard')}
+                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-900 font-semibold text-xs transition"
+              >
+                <span className="w-2 h-2 rounded-full bg-purple-500"></span>
+                <span>Painel Admin</span>
+              </button>
+            )}
 
             {/* Account: login / logged user */}
             {currentUser ? (
@@ -219,6 +247,7 @@ export function GivHeader() {
                   </div>
                 </div>
                 <button
+                  type="button"
                   onClick={logout}
                   className="p-2 rounded-full text-gray-500 hover:text-rose-600 hover:bg-rose-50 transition"
                   title="Sair da conta"
@@ -229,6 +258,7 @@ export function GivHeader() {
               </div>
             ) : (
               <button
+                type="button"
                 onClick={() => navigateTo('login')}
                 className="flex items-center gap-2 px-3 py-2 rounded-full border border-gray-300 hover:border-giv-purple hover:text-giv-purple text-gray-800 font-semibold text-xs transition"
                 title="Entrar na minha conta"
@@ -240,6 +270,7 @@ export function GivHeader() {
 
             {/* Shopping Cart Pill */}
             <button
+              type="button"
               onClick={() => navigateTo('carrinho')}
               className="flex items-center gap-2 px-3 py-2 rounded-full bg-brand-navy hover:bg-brand-dark text-white font-semibold text-xs shadow-sm hover:shadow transition relative"
               title="Ver meu carrinho de compras"
@@ -252,10 +283,36 @@ export function GivHeader() {
                 </span>
               )}
             </button>
-
           </div>
-
         </div>
+
+        {/* Collapsible Mobile Search Bar */}
+        {mobileSearchOpen && (
+          <form onSubmit={handleSearchSubmit} className="mt-3 md:hidden relative">
+            <div className="relative">
+              <input
+                type="search"
+                value={localSearch}
+                onChange={(e) => {
+                  setLocalSearch(e.target.value);
+                  setShowSearchDropdown(true);
+                }}
+                onFocus={() => setShowSearchDropdown(true)}
+                placeholder="Buscar produto gráfico..."
+                className="w-full pl-4 pr-11 py-2 rounded-full bg-gray-50 border border-gray-300 focus:bg-white focus:border-brand-navy text-xs transition outline-none"
+                autoFocus
+              />
+              <button
+                type="submit"
+                className="absolute right-1 top-1 bottom-1 px-3 bg-brand-navy text-white rounded-full flex items-center justify-center"
+                aria-label="Executar busca"
+              >
+                <Search className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            {renderSearchDropdown()}
+          </form>
+        )}
       </div>
     </header>
   );

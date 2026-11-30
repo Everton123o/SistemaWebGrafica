@@ -6,14 +6,14 @@ export function ProductCard({ service }) {
   const { navigateTo } = useApp();
 
   return (
-    <div className="group flex flex-col bg-white rounded-2xl border border-gray-200/90 hover:border-brand-cyan/60 shadow-2xs hover:shadow-card-hover transition-all duration-300 overflow-hidden transform hover:-translate-y-1">
+    <div className="group flex flex-col bg-white rounded-2xl border border-gray-200/90 hover:border-brand-cyan/60 shadow-sm hover:shadow-card-hover transition-all duration-300 overflow-hidden transform hover:-translate-y-1">
       
       {/* Product Image & Badge */}
       <div className="relative aspect-square w-full overflow-hidden bg-gray-100 cursor-pointer" onClick={() => navigateTo('novo-pedido', { serviceId: service.id })}>
         <img
           src={service.image}
           alt={service.name}
-          className="w-full h-full object-cover transform group-hover:scale-108 transition duration-500 ease-out"
+          className="w-full h-full object-cover transform group-hover:scale-105 transition duration-500 ease-out"
           loading="lazy"
         />
         
@@ -26,7 +26,7 @@ export function ProductCard({ service }) {
           </div>
         )}
 
-        <div className="absolute top-2.5 right-2.5 bg-black/60 backdrop-blur-xs text-white px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1">
+        <div className="absolute top-2.5 right-2.5 bg-black/60 backdrop-blur-sm text-white px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1">
           <Clock className="w-3 h-3 text-brand-yellow" />
           <span>{service.deliveryDays}d úteis</span>
         </div>
@@ -87,7 +87,7 @@ export function ProductCard({ service }) {
 
           <button
             onClick={() => navigateTo('novo-pedido', { serviceId: service.id })}
-            className="px-3.5 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-bold text-xs flex items-center gap-1.5 transition shadow-xs group-hover:bg-brand-cyan group-hover:text-gray-950"
+            className="px-3.5 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-bold text-xs flex items-center gap-1.5 transition shadow-sm group-hover:bg-brand-cyan group-hover:text-gray-950"
             title="Configurar especificações e fazer pedido"
           >
             <span>Configurar</span>

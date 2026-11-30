@@ -31,7 +31,7 @@ export function MeusPedidos() {
     <div className="space-y-6">
       
       {/* Top Banner & Header */}
-      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-2xs">
+      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
@@ -82,7 +82,7 @@ export function MeusPedidos() {
                 onClick={() => setFilterStatus(tab.id)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
                   filterStatus === tab.id
-                    ? tab.alert ? 'bg-rose-600 text-white shadow-xs' : 'bg-brand-navy text-white shadow-xs'
+                    ? tab.alert ? 'bg-rose-600 text-white shadow-sm' : 'bg-brand-navy text-white shadow-sm'
                     : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
                 }`}
               >
@@ -114,7 +114,7 @@ export function MeusPedidos() {
             return (
               <div
                 key={order.id}
-                className={`bg-white rounded-2xl border p-5 shadow-2xs hover:shadow-md transition-all ${
+                className={`bg-white rounded-2xl border p-5 shadow-sm hover:shadow-md transition-all ${
                   hasCorrection
                     ? 'border-rose-300 ring-2 ring-rose-100'
                     : 'border-gray-200/90'
@@ -178,7 +178,7 @@ export function MeusPedidos() {
                       ) : (
                         <button
                           onClick={() => navigateTo('detalhes-pedido-cliente', { orderId: order.id })}
-                          className="px-4 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-bold text-xs transition shadow-2xs flex items-center gap-1.5"
+                          className="px-4 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5"
                         >
                           <span>Ver Detalhes</span>
                           <ArrowRight className="w-3.5 h-3.5" />
