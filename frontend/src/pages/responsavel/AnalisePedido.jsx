@@ -3,22 +3,17 @@ import { useApp } from '../../context/AppContext';
 import { OrderStatusBadge, ArtStatusBadge } from '../../components/common/Badge';
 import { OrderTimeline } from '../../components/shared/OrderTimeline';
 import { Modal } from '../../components/common/Modal';
+import { formatCurrency, formatDate } from '../../utils/brazilianFormats';
 import {
   ArrowLeft,
   CheckCircle2,
-  XCircle,
   AlertTriangle,
   FileText,
   DollarSign,
   Play,
-  Layers,
-  Eye,
-  Sliders,
   Send,
   Printer,
-  ShieldAlert,
-  Info,
-  Clock
+  Info
 } from 'lucide-react';
 
 export function AnalisePedido() {
@@ -40,16 +35,17 @@ export function AnalisePedido() {
   const [isApprovalModalOpen, setIsApprovalModalOpen] = useState(false);
   const [isReleaseModalOpen, setIsReleaseModalOpen] = useState(false);
   const [isQuotationModalOpen, setIsQuotationModalOpen] = useState(false);
+  const [isActionLoading, setIsActionLoading] = useState(false);
 
   // Correction modal form
   const [correctionReasonPreset, setCorrectionReasonPreset] = useState('Resolução da imagem insuficiente (< 150 DPI)');
   const [correctionDetailNote, setCorrectionDetailNote] = useState('');
 
   // Quotation edit form
-  const [costMaterial, setCostMaterial] = useState(order?.quotation?.materialCost || '30.00');
-  const [costPrint, setCostPrint] = useState(order?.quotation?.printCost || '20.00');
-  const [costFinishing, setCostFinishing] = useState(order?.quotation?.finishingCost || '15.00');
-  const [costMarkup, setCostMarkup] = useState(order?.quotation?.markup || '20.00');
+  const [costMaterial, setCostMaterial] = useState('30.00');
+  const [costPrint, setCostPrint] = useState('20.00');
+  const [costFinishing, setCostFinishing] = useState('15.00');
+  const [costMarkup, setCostMarkup] = useState('20.00');
 
   // Preflight checklist items (interactive inspection)
   const [checklist, setChecklist] = useState({
@@ -65,6 +61,7 @@ export function AnalisePedido() {
       <div className="p-8 text-center bg-white rounded-2xl border border-gray-200">
         <p className="text-gray-600">Pedido não encontrado.</p>
         <button
+          type="button"
           onClick={() => navigateTo('resp-pedidos')}
           className="mt-3 px-4 py-2 bg-brand-navy text-white rounded-xl text-xs font-bold"
         >
@@ -74,37 +71,58 @@ export function AnalisePedido() {
     );
   }
 
-  const latestArt = order.artVersions[order.artVersions.length - 1];
-  const isArtApproved = latestArt?.status === 'APROVADA';
+  const artVersions = order.artVersions || [];
+  const latestArt = artVersions[artVersions.length - 1];
   const hasPendingCorrections = order.status === 'AGUARDANDO_CORRECAO';
-  const canReleaseToProduction = order.status === 'APROVADO' && isArtApproved && !hasPendingCorrections;
+  const canReleaseToProduction = order.status === 'APROVADO' && !hasPendingCorrections;
 
-  // Handle Correction Submission
-  const handleConfirmRequestCorrection = (e) => {
+  const handleOpenQuotationModal = () => {
+    setCostMaterial(String(order?.quotation?.materialCost ?? '30.00'));
+    setCostPrint(String(order?.quotation?.printCost ?? '20.00'));
+    setCostFinishing(String(order?.quotation?.finishingCost ?? '15.00'));
+    setCostMarkup(String(order?.quotation?.markup ?? '20.00'));
+    setIsQuotationModalOpen(true);
+  };
+
+  const handleConfirmRequestCorrection = async (e) => {
     e.preventDefault();
     if (!correctionReasonPreset) {
       addToast('Selecione ou informe o motivo da correção.', 'warning');
       return;
     }
-    requestCorrection(order.id, correctionReasonPreset, correctionDetailNote);
-    setIsCorrectionModalOpen(false);
-    setCorrectionDetailNote('');
+    setIsActionLoading(true);
+    try {
+      const result = await requestCorrection(order.id, correctionReasonPreset, correctionDetailNote);
+      if (result?.ok) {
+        setIsCorrectionModalOpen(false);
+        setCorrectionDetailNote('');
+      }
+    } finally {
+      setIsActionLoading(false);
+    }
   };
 
-  // Handle Approval
-  const handleConfirmApproval = () => {
-    approveArtwork(order.id, 'Arte aprovada tecnicamente: resolução, sangria e CMYK validados.');
-    setIsApprovalModalOpen(false);
+  const handleConfirmApproval = async () => {
+    setIsActionLoading(true);
+    try {
+      const result = await approveArtwork(order.id, 'Arte aprovada tecnicamente: resolução, sangria e CMYK validados.');
+      if (result?.ok) setIsApprovalModalOpen(false);
+    } finally {
+      setIsActionLoading(false);
+    }
   };
 
-  // Handle Release
-  const handleConfirmRelease = () => {
-    releaseToProduction(order.id);
-    setIsReleaseModalOpen(false);
+  const handleConfirmRelease = async () => {
+    setIsActionLoading(true);
+    try {
+      const result = await releaseToProduction(order.id);
+      if (result?.ok) setIsReleaseModalOpen(false);
+    } finally {
+      setIsActionLoading(false);
+    }
   };
 
-  // Handle Save Quotation
-  const handleSaveQuotation = (e) => {
+  const handleSaveQuotation = async (e) => {
     e.preventDefault();
     const total = (
       parseFloat(costMaterial || 0) +
@@ -113,22 +131,27 @@ export function AnalisePedido() {
       parseFloat(costMarkup || 0)
     );
 
-    updateQuotation(order.id, {
-      materialCost: parseFloat(costMaterial).toFixed(2),
-      printCost: parseFloat(costPrint).toFixed(2),
-      finishingCost: parseFloat(costFinishing).toFixed(2),
-      markup: parseFloat(costMarkup).toFixed(2),
-      total: parseFloat(total.toFixed(2))
-    });
-    setIsQuotationModalOpen(false);
+    setIsActionLoading(true);
+    try {
+      const result = await updateQuotation(order.id, {
+        materialCost: parseFloat(costMaterial).toFixed(2),
+        printCost: parseFloat(costPrint).toFixed(2),
+        finishingCost: parseFloat(costFinishing).toFixed(2),
+        markup: parseFloat(costMarkup).toFixed(2),
+        total: parseFloat(total.toFixed(2))
+      });
+      if (result?.ok) setIsQuotationModalOpen(false);
+    } finally {
+      setIsActionLoading(false);
+    }
   };
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
-      
       {/* Top Breadcrumb */}
       <div className="flex items-center justify-between">
         <button
+          type="button"
           onClick={() => navigateTo('resp-pedidos')}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-600 hover:text-brand-navy transition"
         >
@@ -145,13 +168,13 @@ export function AnalisePedido() {
       <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-gray-100 pb-4">
           <div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
               <span className="font-mono font-black text-lg text-gray-900 bg-gray-100 px-3 py-1 rounded-xl border border-gray-200">
                 #{order.id}
               </span>
               <OrderStatusBadge status={order.status} size="lg" />
               <span className="text-xs text-gray-400">
-                Solicitado em {new Date(order.createdAt).toLocaleDateString('pt-BR')}
+                Solicitado em {formatDate(order.createdAt)}
               </span>
             </div>
 
@@ -159,15 +182,14 @@ export function AnalisePedido() {
               {order.serviceName}
             </h1>
             <p className="text-xs text-gray-500 mt-0.5">
-              Cliente: <strong>{order.clientName}</strong> ({order.clientCompany}) • Tel: {order.clientPhone}
+              Cliente: <strong>{order.clientName}</strong> {order.clientCompany ? `(${order.clientCompany})` : ''} {order.clientPhone ? `• Tel: ${order.clientPhone}` : ''}
             </p>
           </div>
 
-          {/* Action Buttons: Aprovar, Solicitar Correção, Liberar Produção */}
+          {/* Action Buttons */}
           <div className="flex items-center gap-2 flex-wrap">
-            
-            {/* Solicitar Correção */}
             <button
+              type="button"
               onClick={() => setIsCorrectionModalOpen(true)}
               className="px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs flex items-center gap-1.5 transition shadow-sm"
             >
@@ -175,8 +197,8 @@ export function AnalisePedido() {
               <span>Solicitar Correção</span>
             </button>
 
-            {/* Aprovar Arte */}
             <button
+              type="button"
               onClick={() => setIsApprovalModalOpen(true)}
               className="px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs flex items-center gap-1.5 transition shadow-sm"
             >
@@ -184,17 +206,17 @@ export function AnalisePedido() {
               <span>Aprovar Arte</span>
             </button>
 
-            {/* Orçamento */}
             <button
-              onClick={() => setIsQuotationModalOpen(true)}
+              type="button"
+              onClick={handleOpenQuotationModal}
               className="px-3.5 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-xs flex items-center gap-1.5 transition"
             >
               <DollarSign className="w-4 h-4 text-gray-600" />
-              <span>Orçamento (R$ {order.totalValue?.toFixed(2)})</span>
+              <span>Orçamento ({formatCurrency(order.totalValue)})</span>
             </button>
 
-            {/* LIBERAR PARA PRODUÇÃO (Highlight Button) */}
             <button
+              type="button"
               onClick={() => setIsReleaseModalOpen(true)}
               disabled={!canReleaseToProduction}
               className={`px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-md transition-all ${
@@ -211,7 +233,6 @@ export function AnalisePedido() {
               <Printer className="w-4 h-4" />
               <span>LIBERAR PARA PRODUÇÃO</span>
             </button>
-
           </div>
         </div>
 
@@ -247,33 +268,36 @@ export function AnalisePedido() {
 
       {/* Grid: Technical Inspection & History */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        {/* Left Column: Technical File Preflight (Verificar Arquivo) */}
+        {/* Left Column: Technical File Preflight */}
         <div className="lg:col-span-7 space-y-6">
-          
-          {/* File Metadata Card */}
           <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-800 flex items-center gap-2">
                 <FileText className="w-4 h-4 text-brand-navy" />
-                Verificação Técnica do Arquivo (Versão Atual: v{latestArt?.version || 1})
+                {latestArt
+                  ? `Verificação Técnica do Arquivo (Versão Atual: v${latestArt.version})`
+                  : 'Verificação Técnica do Arquivo'}
               </h3>
-              <ArtStatusBadge status={latestArt?.status} />
+              {latestArt && <ArtStatusBadge status={latestArt.status} />}
             </div>
 
             {/* File specs */}
             <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-2 text-xs">
               <div className="flex justify-between">
                 <span className="text-gray-500">Nome do Arquivo:</span>
-                <span className="font-mono font-bold text-gray-900">{latestArt?.filename}</span>
+                <span className="font-mono font-bold text-gray-900">
+                  {latestArt?.filename || 'Nenhuma arte anexada'}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Tamanho:</span>
-                <span className="font-semibold text-gray-800">{latestArt?.fileSize}</span>
+                <span className="font-semibold text-gray-800">{latestArt?.fileSize || '-'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Data de Envio:</span>
-                <span className="text-gray-800">{new Date(latestArt?.uploadedAt).toLocaleString('pt-BR')}</span>
+                <span className="text-gray-800">
+                  {latestArt?.uploadedAt ? formatDate(latestArt.uploadedAt, { withTime: true }) : '-'}
+                </span>
               </div>
               {latestArt?.technicalDetails && (
                 <>
@@ -296,7 +320,7 @@ export function AnalisePedido() {
             {/* Visual Preview */}
             <div className="border border-gray-200 rounded-xl p-4 bg-gray-950 text-white flex flex-col items-center justify-center min-h-[220px] relative overflow-hidden">
               <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent opacity-20 pointer-events-none"></div>
-              
+
               <div className="w-36 h-36 border-2 border-dashed border-brand-cyan/60 rounded-lg flex items-center justify-center bg-gray-900 shadow-xl relative">
                 <span className="absolute top-1 left-1 text-[9px] text-brand-cyan font-mono">Linha de Sangria (+3mm)</span>
                 <div className="w-28 h-28 border border-white/40 rounded flex flex-col items-center justify-center text-center p-2">
@@ -342,7 +366,6 @@ export function AnalisePedido() {
                 ))}
               </div>
             </div>
-
           </div>
 
           {/* Artwork Version History */}
@@ -352,51 +375,54 @@ export function AnalisePedido() {
             </h3>
 
             <div className="space-y-3">
-              {order.artVersions.map(art => (
-                <div
-                  key={art.version}
-                  className={`p-3.5 rounded-xl border text-xs ${
-                    art.status === 'APROVADA'
-                      ? 'bg-emerald-50/50 border-emerald-200'
-                      : art.status === 'REPROVADA'
-                      ? 'bg-rose-50/50 border-rose-200'
-                      : 'bg-gray-50 border-gray-200'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-gray-900 font-mono">Arte v{art.version}</span>
-                      <ArtStatusBadge status={art.status} />
-                      <span className="text-[11px] text-gray-500">({art.filename})</span>
+              {artVersions.length > 0 ? (
+                artVersions.map(art => (
+                  <div
+                    key={art.version}
+                    className={`p-3.5 rounded-xl border text-xs ${
+                      art.status === 'APROVADA'
+                        ? 'bg-emerald-50/50 border-emerald-200'
+                        : art.status === 'REPROVADA'
+                        ? 'bg-rose-50/50 border-rose-200'
+                        : 'bg-gray-50 border-gray-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-gray-900 font-mono">Arte v{art.version}</span>
+                        <ArtStatusBadge status={art.status} />
+                        <span className="text-[11px] text-gray-500">({art.filename})</span>
+                      </div>
+                      <span className="text-[10px] text-gray-400">
+                        {formatDate(art.uploadedAt, { withTime: true })}
+                      </span>
                     </div>
-                    <span className="text-[10px] text-gray-400">
-                      {new Date(art.uploadedAt).toLocaleString('pt-BR')}
-                    </span>
+
+                    {art.rejectionReason && (
+                      <div className="mt-2 text-rose-700 bg-rose-100/50 p-2 rounded-lg">
+                        <strong>Motivo:</strong> {art.rejectionReason}
+                        {art.correctionNote && <p className="mt-0.5">"{art.correctionNote}"</p>}
+                      </div>
+                    )}
+
+                    {art.clientCorrectionNote && (
+                      <div className="mt-2 text-gray-700 bg-white p-2 rounded-lg border border-gray-200">
+                        <strong>Nota do Cliente:</strong> "{art.clientCorrectionNote}"
+                      </div>
+                    )}
                   </div>
-
-                  {art.rejectionReason && (
-                    <div className="mt-2 text-rose-700 bg-rose-100/50 p-2 rounded-lg">
-                      <strong>Motivo:</strong> {art.rejectionReason}
-                      {art.correctionNote && <p className="mt-0.5">"{art.correctionNote}"</p>}
-                    </div>
-                  )}
-
-                  {art.clientCorrectionNote && (
-                    <div className="mt-2 text-gray-700 bg-white p-2 rounded-lg border border-gray-200">
-                      <strong>Nota do Cliente:</strong> "{art.clientCorrectionNote}"
-                    </div>
-                  )}
-                </div>
-              ))}
+                ))
+              ) : (
+                <p className="text-xs text-gray-400 text-center py-4">
+                  Nenhuma versão de arte registrada neste pedido.
+                </p>
+              )}
             </div>
           </div>
-
         </div>
 
         {/* Right Column: Timeline & Budget breakdown */}
         <div className="lg:col-span-5 space-y-6">
-          
-          {/* Detailed Budget Breakdown Card */}
           <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-800 flex items-center gap-2">
@@ -404,7 +430,8 @@ export function AnalisePedido() {
                 Formação de Orçamento
               </h3>
               <button
-                onClick={() => setIsQuotationModalOpen(true)}
+                type="button"
+                onClick={handleOpenQuotationModal}
                 className="text-xs text-brand-navy hover:underline font-bold"
               >
                 Editar Custos
@@ -414,41 +441,36 @@ export function AnalisePedido() {
             <div className="space-y-2 text-xs">
               <div className="flex justify-between py-1 text-gray-600">
                 <span>Custo de Matéria-Prima:</span>
-                <span className="font-semibold">R$ {order.quotation?.materialCost || '30.00'}</span>
+                <span className="font-semibold">{formatCurrency(order.quotation?.materialCost ?? 30)}</span>
               </div>
               <div className="flex justify-between py-1 text-gray-600">
                 <span>Custo de Impressão (Tinta/Energia):</span>
-                <span className="font-semibold">R$ {order.quotation?.printCost || '20.00'}</span>
+                <span className="font-semibold">{formatCurrency(order.quotation?.printCost ?? 20)}</span>
               </div>
               <div className="flex justify-between py-1 text-gray-600">
                 <span>Custo de Acabamento & Refile:</span>
-                <span className="font-semibold">R$ {order.quotation?.finishingCost || '15.00'}</span>
+                <span className="font-semibold">{formatCurrency(order.quotation?.finishingCost ?? 15)}</span>
               </div>
               <div className="flex justify-between py-1 text-gray-600">
                 <span>Margem de Lucro da Gráfica:</span>
-                <span className="font-semibold text-emerald-700">R$ {order.quotation?.markup || '20.00'}</span>
+                <span className="font-semibold text-emerald-700">{formatCurrency(order.quotation?.markup ?? 20)}</span>
               </div>
               <div className="pt-2 border-t border-gray-200 flex justify-between items-baseline font-bold">
                 <span className="text-xs uppercase text-gray-800">Total do Orçamento:</span>
                 <span className="text-xl font-black text-brand-navy">
-                  R$ {order.totalValue?.toFixed(2).replace('.', ',')}
+                  {formatCurrency(order.totalValue)}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Timeline of Order */}
           <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
             <OrderTimeline timeline={order.timeline} />
           </div>
-
         </div>
-
       </div>
 
-      {/* ============================================================ */}
       {/* MODAL: SOLICITAR CORREÇÃO */}
-      {/* ============================================================ */}
       <Modal
         isOpen={isCorrectionModalOpen}
         onClose={() => setIsCorrectionModalOpen(false)}
@@ -458,7 +480,7 @@ export function AnalisePedido() {
           <div className="bg-amber-50 text-amber-900 p-3 rounded-xl border border-amber-200 text-xs flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
             <p>
-              O pedido será colocado em <strong>Aguardando Correção</strong> e o cliente receberá esta notificação no portal dele com a área para enviar a versão corrigida (Arte v{order.artVersions.length + 1}).
+              O pedido será colocado em <strong>Aguardando Correção</strong> e o cliente receberá esta notificação no portal dele com a área para enviar a versão corrigida (Arte v{artVersions.length + 1}).
             </p>
           </div>
 
@@ -517,18 +539,17 @@ export function AnalisePedido() {
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm flex items-center gap-1.5"
+              disabled={isActionLoading}
+              className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold shadow-sm flex items-center gap-1.5"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>Confirmar e Notificar Cliente</span>
+              <span>{isActionLoading ? 'Enviando...' : 'Confirmar e Notificar Cliente'}</span>
             </button>
           </div>
         </form>
       </Modal>
 
-      {/* ============================================================ */}
       {/* MODAL: APROVAR ARTE */}
-      {/* ============================================================ */}
       <Modal
         isOpen={isApprovalModalOpen}
         onClose={() => setIsApprovalModalOpen(false)}
@@ -546,30 +567,31 @@ export function AnalisePedido() {
           </div>
 
           <p className="text-xs text-gray-600">
-            Confirma que verificou as dimensões, resolução, sangria e espaço de cor do arquivo <strong>{latestArt?.filename}</strong>?
+            Confirma que verificou as dimensões, resolução, sangria e espaço de cor do arquivo <strong>{latestArt?.filename || 'do pedido'}</strong>?
           </p>
 
           <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
             <button
+              type="button"
               onClick={() => setIsApprovalModalOpen(false)}
               className="px-4 py-2 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50"
             >
               Voltar
             </button>
             <button
+              type="button"
+              disabled={isActionLoading}
               onClick={handleConfirmApproval}
-              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm flex items-center gap-1.5"
+              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-sm flex items-center gap-1.5"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>Confirmar Aprovação da Arte</span>
+              <span>{isActionLoading ? 'Aprovando...' : 'Confirmar Aprovação da Arte'}</span>
             </button>
           </div>
         </div>
       </Modal>
 
-      {/* ============================================================ */}
       {/* MODAL: LIBERAR PARA PRODUÇÃO */}
-      {/* ============================================================ */}
       <Modal
         isOpen={isReleaseModalOpen}
         onClose={() => setIsReleaseModalOpen(false)}
@@ -589,30 +611,31 @@ export function AnalisePedido() {
           <div className="space-y-1.5 text-xs text-gray-700 bg-gray-50 p-3 rounded-xl border border-gray-100">
             <p><strong>Produto:</strong> {order.serviceName}</p>
             <p><strong>Cliente:</strong> {order.clientName}</p>
-            <p><strong>Arquivo Aprovado:</strong> {latestArt?.filename} (Arte v{latestArt?.version})</p>
+            <p><strong>Arquivo Aprovado:</strong> {latestArt?.filename || 'Sem arquivo anexado'} {latestArt ? `(Arte v${latestArt.version})` : ''}</p>
           </div>
 
           <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
             <button
+              type="button"
               onClick={() => setIsReleaseModalOpen(false)}
               className="px-4 py-2 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50"
             >
               Cancelar
             </button>
             <button
+              type="button"
+              disabled={isActionLoading}
               onClick={handleConfirmRelease}
-              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md flex items-center gap-1.5"
+              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-black shadow-md flex items-center gap-1.5"
             >
               <Play className="w-4 h-4" />
-              <span>Confirmar Liberação para Produção</span>
+              <span>{isActionLoading ? 'Liberando...' : 'Confirmar Liberação para Produção'}</span>
             </button>
           </div>
         </div>
       </Modal>
 
-      {/* ============================================================ */}
       {/* MODAL: ORÇAMENTO & CUSTOS */}
-      {/* ============================================================ */}
       <Modal
         isOpen={isQuotationModalOpen}
         onClose={() => setIsQuotationModalOpen(false)}
@@ -676,14 +699,14 @@ export function AnalisePedido() {
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark text-white text-xs font-bold shadow-sm"
+              disabled={isActionLoading}
+              className="px-5 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark disabled:opacity-60 text-white text-xs font-bold shadow-sm"
             >
-              Salvar Orçamento
+              {isActionLoading ? 'Salvando...' : 'Salvar Orçamento'}
             </button>
           </div>
         </form>
       </Modal>
-
     </div>
   );
 }

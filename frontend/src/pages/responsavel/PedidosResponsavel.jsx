@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { OrderStatusBadge } from '../../components/common/Badge';
 import { Search, Eye, AlertTriangle, FileText } from 'lucide-react';
+import { formatCurrency, formatDate } from '../../utils/brazilianFormats';
 
 export function PedidosResponsavel() {
   const { orders, navigateTo, respOrderFilter: statusFilter, setRespOrderFilter: setStatusFilter } = useApp();
@@ -125,7 +126,7 @@ export function PedidosResponsavel() {
                           #{order.id}
                         </span>
                         <span className="text-[11px] text-gray-400">
-                          {new Date(order.createdAt).toLocaleDateString('pt-BR')}
+                          {formatDate(order.createdAt)}
                         </span>
                       </td>
 
@@ -166,7 +167,7 @@ export function PedidosResponsavel() {
                       </td>
 
                       <td className="py-3.5 px-4 text-right font-bold text-gray-900">
-                        R$ {order.totalValue?.toFixed(2).replace('.', ',')}
+                        {formatCurrency(order.totalValue)}
                       </td>
 
                       <td className="py-3.5 px-4 text-center">

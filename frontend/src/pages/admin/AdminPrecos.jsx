@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { DollarSign, Sliders, Save, CheckCircle2, Percent, Layers, ShieldCheck } from 'lucide-react';
+import { DollarSign, Sliders, Save, Percent, Layers, ShieldCheck } from 'lucide-react';
 
 export function AdminPrecos() {
   const { settings, updateSettings } = useApp();

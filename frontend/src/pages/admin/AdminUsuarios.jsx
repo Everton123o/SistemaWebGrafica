@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Modal } from '../../components/common/Modal';
-import { Users, UserPlus, Edit2, Shield, Wrench, User, Power, Search, CheckCircle2 } from 'lucide-react';
+import { formatDate } from '../../utils/brazilianFormats';
+import { Users, UserPlus, Edit2, Shield, Wrench, User, Power, Search } from 'lucide-react';
 
 export function AdminUsuarios() {
   const { users, usersLoading, usersError, createUserFromApi, editUserFromApi, setUserActiveFromApi } = useApp();
@@ -178,7 +179,7 @@ export function AdminUsuarios() {
                     </td>
 
                     <td className="py-3.5 px-4 text-gray-500">
-                      {user.createdAt || '01/01/2026'}
+                      {formatDate(user.createdAt)}
                     </td>
 
                     <td className="py-3.5 px-4 text-center">

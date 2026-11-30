@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DollarSign, TrendingUp } from 'lucide-react';
+import { formatCurrency } from '../../utils/brazilianFormats';
 
 const PERIODS = [
   { id: '7d', label: '7 dias', buckets: 7, unit: 'day' },
@@ -7,9 +8,7 @@ const PERIODS = [
   { id: '12m', label: '12 meses', buckets: 12, unit: 'month' },
 ];
 
-const formatMoney = (value) => value.toLocaleString('pt-BR', {
-  style: 'currency', currency: 'BRL', maximumFractionDigits: 0,
-});
+const formatMoney = (value) => formatCurrency(value);
 
 const formatLabel = (date, unit) => {
   if (unit === 'month') return date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
@@ -74,16 +73,18 @@ export function RevenueChart({ orders = [], total = 0, markup = 0 }) {
   const [displayValues, setDisplayValues] = useState(() => series.map((point) => point.value));
   const displayValuesRef = useRef(displayValues);
   const periodIndex = PERIODS.findIndex((item) => item.id === periodId);
+  const [reducedMotion] = useState(() =>
+    typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  );
 
   /* Morph the previous curve into the selected window. The values stay tied
      to real orders; only their presentation interpolates for the transition. */
   useEffect(() => {
     const target = series.map((point) => point.value);
     const source = displayValuesRef.current;
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduced || !source.length || source.length === target.length && source.every((value, index) => value === target[index])) {
+    const isUnchanged = source.length === target.length && source.every((value, index) => value === target[index]);
+    if (reducedMotion || !orders.length || !source.length || isUnchanged) {
       displayValuesRef.current = target;
-      setDisplayValues(target);
       return undefined;
     }
 
@@ -106,18 +107,21 @@ export function RevenueChart({ orders = [], total = 0, markup = 0 }) {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [series]);
+  }, [series, orders.length, reducedMotion]);
+
+  const targetValues = series.map((point) => point.value);
+  const renderedValues = reducedMotion || !orders.length ? targetValues : displayValues;
 
   const width = 720;
   const height = 190;
   const padX = 12;
   const padY = 16;
-  const max = Math.max(...series.map((point) => point.value), ...displayValues, 1);
+  const max = Math.max(...targetValues, ...renderedValues, 1);
   const points = series.map((point, index) => ({
     ...point,
-    value: displayValues[index] ?? point.value,
+    value: renderedValues[index] ?? point.value,
     x: padX + (index / Math.max(series.length - 1, 1)) * (width - padX * 2),
-    y: height - padY - ((displayValues[index] ?? point.value) / max) * (height - padY * 2),
+    y: height - padY - ((renderedValues[index] ?? point.value) / max) * (height - padY * 2),
   }));
   const path = makeCurve(points);
   const area = `${path} L ${width - padX} ${height} L ${padX} ${height} Z`;

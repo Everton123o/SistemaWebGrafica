@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
-import { OrderStatusBadge } from '../../components/common/Badge';
+import { formatCurrency } from '../../utils/brazilianFormats';
 import {
   Wrench,
   Clock,
@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Layers,
   ArrowRight,
-  TrendingUp,
   FileCheck,
   Package
 } from 'lucide-react';
@@ -219,7 +218,7 @@ export function DashboardResponsavel() {
                       {order.serviceName}
                     </p>
                     <p className="text-[11px] text-gray-500">
-                      {order.clientName} • R$ {order.totalValue?.toFixed(2)}
+                      {order.clientName} • {formatCurrency(order.totalValue)}
                     </p>
                   </div>
 

@@ -3,18 +3,13 @@ import { useApp } from '../../context/AppContext';
 import { OrderStatusBadge, ArtStatusBadge } from '../../components/common/Badge';
 import { OrderTimeline } from '../../components/shared/OrderTimeline';
 import { FileUploadZone } from '../../components/shared/FileUploadZone';
+import { formatCurrency, formatDate } from '../../utils/brazilianFormats';
 import {
   ArrowLeft,
   AlertTriangle,
   UploadCloud,
   FileText,
-  Clock,
-  CheckCircle2,
-  XCircle,
-  HelpCircle,
-  Send,
-  Download,
-  Info
+  Send
 } from 'lucide-react';
 
 export function DetalhesPedidoCliente() {
@@ -22,7 +17,6 @@ export function DetalhesPedidoCliente() {
 
   const order = orders.find(o => o.id === selectedOrderId) || orders[0];
 
-  // Correction submission state
   const [newCorrectionFile, setNewCorrectionFile] = useState(null);
   const [correctionNote, setCorrectionNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -32,6 +26,7 @@ export function DetalhesPedidoCliente() {
       <div className="p-8 text-center bg-white rounded-2xl border border-gray-200">
         <p className="text-gray-600">Pedido não encontrado.</p>
         <button
+          type="button"
           onClick={() => navigateTo('meus-pedidos')}
           className="mt-3 px-4 py-2 bg-brand-navy text-white rounded-xl text-xs font-bold"
         >
@@ -41,10 +36,11 @@ export function DetalhesPedidoCliente() {
     );
   }
 
+  const artVersions = order.artVersions || [];
   const isAwaitingCorrection = order.status === 'AGUARDANDO_CORRECAO';
-  const latestArt = order.artVersions[order.artVersions.length - 1];
+  const latestArt = artVersions[artVersions.length - 1];
 
-  const handleSubmitCorrection = (e) => {
+  const handleSubmitCorrection = async (e) => {
     e.preventDefault();
     if (!newCorrectionFile) {
       addToast('Por favor, anexe o arquivo com as correções solicitadas.', 'warning');
@@ -52,20 +48,23 @@ export function DetalhesPedidoCliente() {
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      submitClientCorrection(order.id, newCorrectionFile, correctionNote);
-      setNewCorrectionFile(null);
-      setCorrectionNote('');
+    try {
+      const result = await submitClientCorrection(order.id, newCorrectionFile, correctionNote);
+      if (result?.ok) {
+        setNewCorrectionFile(null);
+        setCorrectionNote('');
+      }
+    } finally {
       setIsSubmitting(false);
-    }, 600);
+    }
   };
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      
       {/* Top Breadcrumb */}
       <div className="flex items-center justify-between">
         <button
+          type="button"
           onClick={() => navigateTo('meus-pedidos')}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-600 hover:text-brand-navy transition"
         >
@@ -82,7 +81,7 @@ export function DetalhesPedidoCliente() {
       <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
           <div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
               <span className="font-mono font-black text-lg text-gray-900 bg-gray-100 px-3 py-1 rounded-xl border border-gray-200">
                 #{order.id}
               </span>
@@ -92,7 +91,7 @@ export function DetalhesPedidoCliente() {
               {order.serviceName}
             </h1>
             <p className="text-xs text-gray-400 mt-0.5">
-              Solicitado em {new Date(order.createdAt).toLocaleString('pt-BR')} por {order.clientName}
+              Solicitado em {formatDate(order.createdAt, { withTime: true })} por {order.clientName}
             </p>
           </div>
 
@@ -101,10 +100,10 @@ export function DetalhesPedidoCliente() {
               Valor Total do Pedido
             </span>
             <span className="text-2xl font-black text-brand-navy block">
-              R$ {order.totalValue?.toFixed(2).replace('.', ',')}
+              {formatCurrency(order.totalValue)}
             </span>
             <span className="text-[11px] text-emerald-600 font-semibold">
-              {order.quotation?.status || 'Orçamento Aprovado'}
+              {order.quotation?.status || 'Orçamento Calculado'}
             </span>
           </div>
         </div>
@@ -136,13 +135,9 @@ export function DetalhesPedidoCliente() {
         )}
       </div>
 
-      {/* ============================================================ */}
-      {/* CRITICAL FEATURE: CORRECTION REQUEST BOX & SUBMISSION FORM */}
-      {/* ============================================================ */}
+      {/* CORRECTION REQUEST BOX & SUBMISSION FORM */}
       {isAwaitingCorrection && (
         <div className="bg-rose-50 border-2 border-rose-300 rounded-2xl p-6 shadow-md space-y-5 animate-in fade-in duration-300">
-          
-          {/* Header of Correction */}
           <div className="flex items-start gap-3.5">
             <div className="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm">
               <AlertTriangle className="w-6 h-6 animate-pulse" />
@@ -160,7 +155,6 @@ export function DetalhesPedidoCliente() {
             </div>
           </div>
 
-          {/* Operator's Feedback & Motivo */}
           <div className="bg-white rounded-xl p-4 border border-rose-200 shadow-sm space-y-2">
             <div className="flex items-center justify-between text-xs font-bold text-rose-900 border-b border-rose-100 pb-2">
               <span>Motivo: <strong className="text-rose-700">{latestArt?.rejectionReason || 'Arquivo fora dos padrões de impressão'}</strong></span>
@@ -174,11 +168,10 @@ export function DetalhesPedidoCliente() {
             </p>
           </div>
 
-          {/* Form to submit Arte v2 / v3 */}
           <form onSubmit={handleSubmitCorrection} className="bg-white rounded-xl p-5 border border-rose-200 shadow-sm space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-gray-800 flex items-center gap-1.5">
               <UploadCloud className="w-4 h-4 text-rose-600" />
-              <span>Enviar Nova Versão da Arte (Arte v{order.artVersions.length + 1})</span>
+              <span>Enviar Nova Versão da Arte (Arte v{artVersions.length + 1})</span>
             </h3>
 
             <FileUploadZone
@@ -225,13 +218,10 @@ export function DetalhesPedidoCliente() {
               </button>
             </div>
           </form>
-
         </div>
       )}
 
-      {/* ============================================================ */}
-      {/* ARTWORK VERSIONS HISTORY TABLE & PREVIEWS */}
-      {/* ============================================================ */}
+      {/* ARTWORK VERSIONS HISTORY */}
       <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm space-y-4">
         <div className="flex items-center justify-between border-b border-gray-100 pb-3">
           <div>
@@ -244,72 +234,75 @@ export function DetalhesPedidoCliente() {
             </p>
           </div>
           <span className="text-xs font-semibold text-gray-500">
-            Total: {order.artVersions.length} versão(ões)
+            Total: {artVersions.length} versão(ões)
           </span>
         </div>
 
         <div className="space-y-3">
-          {order.artVersions.map((art) => (
-            <div
-              key={art.version}
-              className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition ${
-                art.status === 'APROVADA'
-                  ? 'bg-emerald-50/40 border-emerald-200'
-                  : art.status === 'REPROVADA'
-                  ? 'bg-rose-50/40 border-rose-200'
-                  : 'bg-gray-50 border-gray-200'
-              }`}
-            >
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-lg bg-white border border-gray-200 flex items-center justify-center font-black text-xs text-gray-800 shadow-sm">
-                  v{art.version}
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-xs text-gray-900 font-mono">
-                      {art.filename}
-                    </span>
-                    <ArtStatusBadge status={art.status} />
-                    <span className="text-[11px] text-gray-400">
-                      ({art.fileSize})
-                    </span>
+          {artVersions.length > 0 ? (
+            artVersions.map((art) => (
+              <div
+                key={art.version}
+                className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition ${
+                  art.status === 'APROVADA'
+                    ? 'bg-emerald-50/40 border-emerald-200'
+                    : art.status === 'REPROVADA'
+                    ? 'bg-rose-50/40 border-rose-200'
+                    : 'bg-gray-50 border-gray-200'
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-lg bg-white border border-gray-200 flex items-center justify-center font-black text-xs text-gray-800 shadow-sm">
+                    v{art.version}
                   </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-bold text-xs text-gray-900 font-mono">
+                        {art.filename}
+                      </span>
+                      <ArtStatusBadge status={art.status} />
+                      <span className="text-[11px] text-gray-400">
+                        ({art.fileSize})
+                      </span>
+                    </div>
 
-                  <p className="text-[11px] text-gray-500 mt-1">
-                    Enviado em: {new Date(art.uploadedAt).toLocaleString('pt-BR')}
-                    {art.reviewedBy && ` • Revisado por ${art.reviewedBy}`}
-                  </p>
+                    <p className="text-[11px] text-gray-500 mt-1">
+                      Enviado em: {formatDate(art.uploadedAt, { withTime: true })}
+                      {art.reviewedBy && ` • Revisado por ${art.reviewedBy}`}
+                    </p>
 
-                  {art.rejectionReason && (
-                    <p className="text-xs text-rose-700 font-semibold mt-1">
-                      Motivo da reprovação: {art.rejectionReason}
-                    </p>
-                  )}
-                  {art.clientCorrectionNote && (
-                    <p className="text-xs text-gray-600 italic mt-0.5">
-                      Nota do cliente: "{art.clientCorrectionNote}"
-                    </p>
-                  )}
+                    {art.rejectionReason && (
+                      <p className="text-xs text-rose-700 font-semibold mt-1">
+                        Motivo da reprovação: {art.rejectionReason}
+                      </p>
+                    )}
+                    {art.clientCorrectionNote && (
+                      <p className="text-xs text-gray-600 italic mt-0.5">
+                        Nota do cliente: "{art.clientCorrectionNote}"
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 self-end sm:self-center">
+                  <span className="text-[11px] text-gray-400 font-medium">
+                    {art.status === 'APROVADA' ? 'Versão Final Aprovada' : 'Arquivo Arquivado'}
+                  </span>
                 </div>
               </div>
-
-              <div className="flex items-center gap-2 self-end sm:self-center">
-                <span className="text-[11px] text-gray-400 font-medium">
-                  {art.status === 'APROVADA' ? 'Versão Final Aprovada' : 'Arquivo Arquivado'}
-                </span>
-              </div>
-            </div>
-          ))}
+            ))
+          ) : (
+            <p className="text-xs text-gray-400 text-center py-6">
+              Nenhuma versão de arte registrada neste pedido até o momento.
+            </p>
+          )}
         </div>
       </div>
 
-      {/* ============================================================ */}
       {/* TIMELINE OF ORDER PROGRESS */}
-      {/* ============================================================ */}
       <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm">
         <OrderTimeline timeline={order.timeline} />
       </div>
-
     </div>
   );
 }

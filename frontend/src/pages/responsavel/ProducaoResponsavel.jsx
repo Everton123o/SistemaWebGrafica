@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 
 export function ProducaoResponsavel() {
-  const { orders, advanceProductionStage, navigateTo, addToast } = useApp();
+  const { orders, advanceProductionStage, navigateTo } = useApp();
 
   const productionStages = [
     {
