@@ -1,6 +1,6 @@
 import React from 'react';
 import { MessageCircle, Mail, MapPin, ChevronRight } from 'lucide-react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 
 export function GivFooter() {
   const { currentRole, navigateTo } = useApp();

@@ -3,7 +3,7 @@ import { HeroCarousel } from '../../components/store/HeroCarousel';
 import { CategoryMiniBanners } from '../../components/store/CategoryMiniBanners';
 import { ProductShowcase } from '../../components/store/ProductShowcase';
 import { ArrowRight } from 'lucide-react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 
 export function LojaHome() {
   const { navigateTo } = useApp();

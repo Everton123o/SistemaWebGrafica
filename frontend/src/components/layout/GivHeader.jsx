@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { Search, ShoppingCart, MessageCircle, User, Package, LogOut, X } from 'lucide-react';
 
 export function GivHeader() {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { Modal } from '../../components/common/Modal';
 import { formatCurrency } from '../../utils/brazilianFormats';
 import {
@@ -36,6 +36,8 @@ export function AdminServicos() {
   const [unit, setUnit] = useState('500 unidades');
   const [deliveryDays, setDeliveryDays] = useState(2);
   const [image, setImage] = useState('');
+  const [popular, setPopular] = useState(false);
+  const [badge, setBadge] = useState('');
 
   // Requirements editor state
   const [currentRequirements, setCurrentRequirements] = useState({});
@@ -52,6 +54,8 @@ export function AdminServicos() {
     setUnit('500 unidades');
     setDeliveryDays(2);
     setImage('https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=600');
+    setPopular(false);
+    setBadge('');
     setModalError('');
     setIsServiceModalOpen(true);
   };
@@ -65,6 +69,8 @@ export function AdminServicos() {
     setUnit(service.unit);
     setDeliveryDays(service.deliveryDays);
     setImage(service.image);
+    setPopular(Boolean(service.popular));
+    setBadge(service.badge || '');
     setModalError('');
     setIsServiceModalOpen(true);
   };
@@ -83,7 +89,9 @@ export function AdminServicos() {
           priceFrom: Number(priceFrom),
           unit,
           deliveryDays: Number(deliveryDays),
-          image
+          image,
+          popular,
+          badge: badge.trim() || null
         });
       } else {
         await addService({
@@ -94,6 +102,8 @@ export function AdminServicos() {
           unit,
           deliveryDays: Number(deliveryDays),
           image,
+          popular,
+          badge: badge.trim() || null,
           requirements: {
             quantidade: {
               label: 'Quantidade',
@@ -413,6 +423,34 @@ export function AdminServicos() {
               onChange={(e) => setImage(e.target.value)}
               className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
             />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+            <div>
+              <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">
+                Selo de Destaque (opcional)
+              </label>
+              <input
+                type="text"
+                value={badge}
+                onChange={(e) => setBadge(e.target.value)}
+                placeholder="Ex: Mais Vendido, 24h"
+                maxLength={80}
+                className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 pt-4 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={popular}
+                onChange={(e) => setPopular(e.target.checked)}
+                className="rounded text-brand-navy focus:ring-brand-cyan"
+              />
+              <span className="font-semibold text-gray-800">
+                Destacar em Mais Vendidos na página inicial
+              </span>
+            </label>
           </div>
 
           {modalError && (

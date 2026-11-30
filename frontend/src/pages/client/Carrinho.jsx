@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { formatCurrency } from '../../utils/brazilianFormats';
 import { ShoppingCart, Trash2, ArrowRight, ArrowLeft, MapPin, LoaderCircle } from 'lucide-react';
 

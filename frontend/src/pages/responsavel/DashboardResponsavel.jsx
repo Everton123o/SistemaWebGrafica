@@ -1,5 +1,5 @@
 import React from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { formatCurrency } from '../../utils/brazilianFormats';
 import {
   Wrench,
@@ -171,7 +171,7 @@ export function DashboardResponsavel() {
                       Cliente: <strong>{order.clientName}</strong> ({order.clientCompany})
                     </p>
                     <span className="text-[11px] text-amber-700 font-semibold block mt-0.5">
-                      Arquivo: {order.artVersions[order.artVersions.length - 1]?.filename}
+                      Arquivo: {order.artVersions?.[order.artVersions.length - 1]?.filename || 'Sem arquivo anexado'}
                     </span>
                   </div>
 

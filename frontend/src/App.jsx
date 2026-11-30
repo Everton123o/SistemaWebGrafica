@@ -1,5 +1,6 @@
 import React from 'react';
-import { AppProvider, useApp } from './context/AppContext';
+import { AppProvider } from './context/AppContext';
+import { useApp } from './context/useApp';
 import { GivTopBar } from './components/layout/GivTopBar';
 import { GivHeader } from './components/layout/GivHeader';
 import { GivNavbar } from './components/layout/GivNavbar';

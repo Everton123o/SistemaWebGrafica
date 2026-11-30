@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { OrderStatusBadge, ArtStatusBadge } from '../../components/common/Badge';
 import { OrderTimeline } from '../../components/shared/OrderTimeline';
 import { Modal } from '../../components/common/Modal';

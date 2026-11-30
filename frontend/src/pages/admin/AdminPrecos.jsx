@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { DollarSign, Sliders, Save, Percent, Layers, ShieldCheck } from 'lucide-react';
 
 export function AdminPrecos() {

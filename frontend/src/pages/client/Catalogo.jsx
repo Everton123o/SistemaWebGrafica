@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { ProductCard } from '../../components/store/ProductCard';
 import { Search, ArrowUpDown, Sparkles } from 'lucide-react';
 

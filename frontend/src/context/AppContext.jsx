@@ -1,5 +1,6 @@
 import { authApi, clientApi, userApi, serviceApi, orderApi, clearToken, saveToken, getToken, mapUser } from '../services/auth.js';
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
+import { AppContext } from './useApp';
 import {
   INITIAL_SERVICES,
   INITIAL_ORDERS,
@@ -7,8 +8,6 @@ import {
   INITIAL_CLIENTS,
   INITIAL_SETTINGS
 } from '../data/mockData';
-
-const AppContext = createContext();
 
 const ROLE_HOME_VIEW = {
   CLIENTE: 'home',
@@ -819,12 +818,4 @@ export function AppProvider({ children }) {
       {children}
     </AppContext.Provider>
   );
-}
-
-export function useApp() {
-  const context = useContext(AppContext);
-  if (!context) {
-    throw new Error('useApp must be used within an AppProvider');
-  }
-  return context;
 }

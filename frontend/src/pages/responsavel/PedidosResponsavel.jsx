@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { OrderStatusBadge } from '../../components/common/Badge';
 import { Search, Eye, AlertTriangle, FileText } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../utils/brazilianFormats';

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { Modal } from '../../components/common/Modal';
 import { formatDate } from '../../utils/brazilianFormats';
 import { Users, UserPlus, Edit2, Shield, Wrench, User, Power, Search } from 'lucide-react';
