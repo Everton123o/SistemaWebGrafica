@@ -2,6 +2,7 @@
 
 import logging
 import math
+import re
 import secrets
 from datetime import date, datetime, timedelta
 
@@ -14,7 +15,7 @@ from app.models.app_settings import AppSettings
 from app.models.service import Service
 from app.models.user import User
 from app.repositories.order import OrderRepository
-from app.schemas.order import OrderClientUpdate, OrderCreate, OrderRead, OrderStaffUpdate
+from app.schemas.order import OrderClientUpdate, OrderCreate, OrderQuote, OrderRead, OrderStaffUpdate
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 audit = logging.getLogger("audit.orders")
@@ -22,6 +23,26 @@ audit = logging.getLogger("audit.orders")
 
 def serialize(order: Order):
     return OrderRead.from_order(order)
+
+
+def reference_quantity(service: Service) -> int:
+    """Quantity that `price_from` refers to: explicit referenceQuantity, else leading number in service.unit, else 1."""
+    config = (service.requirements or {}).get("quantidade") or {}
+    explicit = config.get("referenceQuantity")
+    if explicit is not None:
+        try:
+            number = int(float(explicit))
+            if number > 0:
+                return number
+        except (TypeError, ValueError):
+            pass
+    unit_text = (service.unit or "").strip()
+    match = re.match(r"^(\d+(?:\.\d{3})*)\b", unit_text)
+    if match:
+        number = int(match.group(1).replace(".", ""))
+        if number > 0:
+            return number
+    return 1
 
 
 def calculate_price(service: Service, specs: dict, pricing: dict | None = None) -> float:
@@ -46,18 +67,15 @@ def calculate_price(service: Service, specs: dict, pricing: dict | None = None) 
             total = float(pricing.get("thousandCoucheRate", 48)) * quantity / 1000 * markup
         elif service.category == "Brindes & Copos":
             total = quantity * 2.8
-        elif quantity > 1:
-            factor = 1.6 if quantity >= 1000 else 1 if quantity >= 500 else .75 if quantity >= 250 else .5
-            total = service.price_from * factor * markup
         else:
-            total = service.price_from * markup
+            total = service.price_from * (quantity / reference_quantity(service))
         if "Verniz Localizado" in str(specs.get("acabamento", "")):
             total += float(pricing.get("uvVarnishFee", 35))
         if not all(isinstance(value, (str, int, float)) and len(str(value)) <= 200 for value in specs.values()):
             raise ValueError
         if not math.isfinite(total):
             raise ValueError
-        return round(max(15, total), 2)
+        return round(max(0.0, total), 2)
     except (TypeError, ValueError, OverflowError):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Especificações inválidas.") from None
 
@@ -94,6 +112,24 @@ def create_order(payload: OrderCreate, session: Session = DatabaseSession, curre
         }], art_versions=[], quotation={}, observations=payload.observations,
     )
     return serialize(OrderRepository(session).create(order))
+
+
+@router.post("/quote")
+def quote_order(payload: OrderQuote, session: Session = DatabaseSession, current_user: User = CurrentUser):
+    service = session.get(Service, payload.service_id)
+    if not service or service.inactive:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Serviço inválido.")
+    pricing_row = session.get(AppSettings, 1)
+    return {"price": calculate_price(service, payload.specs, pricing_row.values if pricing_row else None)}
+
+
+@router.post("/quote")
+def quote_order(payload: OrderQuote, session: Session = DatabaseSession, current_user: User = CurrentUser):
+    service = session.get(Service, payload.service_id)
+    if not service or service.inactive:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Serviço inválido.")
+    pricing_row = session.get(AppSettings, 1)
+    return {"price": calculate_price(service, payload.specs, pricing_row.values if pricing_row else None)}
 
 
 @router.post("/{order_id}/corrections")

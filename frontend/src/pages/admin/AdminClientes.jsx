@@ -100,16 +100,21 @@ export function AdminClientes() {
     }
 
     if (selectedClient) {
-      updateClient(selectedClient.id, {
-        name,
-        company,
-        document,
-        documentType,
-        email,
-        phone,
-        address
-      });
-      setIsModalOpen(false);
+      setIsSaving(true);
+      try {
+        await updateClient(selectedClient.id, {
+          name: name.trim(),
+          document,
+          email: email.trim(),
+          phone: phone.trim(),
+          address: address.trim()
+        });
+        setIsModalOpen(false);
+      } catch (error) {
+        setFormError(error.message || 'Não foi possível atualizar o cliente.');
+      } finally {
+        setIsSaving(false);
+      }
       return;
     }
 

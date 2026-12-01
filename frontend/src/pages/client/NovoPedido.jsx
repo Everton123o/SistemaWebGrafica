@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/useApp';
+import { orderApi } from '../../services/auth.js';
 import { FileUploadZone } from '../../components/shared/FileUploadZone';
 import { formatCurrency } from '../../utils/brazilianFormats';
 import {
@@ -33,11 +34,57 @@ export function NovoPedido() {
   const [uploadedFile, setUploadedFile] = useState(null);
   const [clientObservations, setClientObservations] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [quote, setQuote] = useState({ key: '', price: null, error: '' });
 
   const formSpecs = useMemo(
     () => ({ ...defaultSpecs, ...(service ? specOverridesByService[service.id] : {}) }),
     [defaultSpecs, specOverridesByService, service]
   );
+
+  const currentQuoteKey = JSON.stringify([service?.id ?? null, formSpecs]);
+
+  const hasQuantityField = Boolean(service?.requirements?.quantidade);
+  const rawQuantity = formSpecs.quantidade;
+  const parsedQuantity = Number(rawQuantity);
+  const quantityError =
+    hasQuantityField &&
+    (rawQuantity === '' ||
+      rawQuantity === null ||
+      rawQuantity === undefined ||
+      !Number.isInteger(parsedQuantity) ||
+      parsedQuantity < 1 ||
+      parsedQuantity > 100000)
+      ? 'Informe uma quantidade entre 1 e 100.000.'
+      : '';
+
+  useEffect(() => {
+    if (!service || quantityError) return undefined;
+    let active = true;
+    const timer = setTimeout(() => {
+      orderApi.quote(service.id, formSpecs)
+        .then((price) => {
+          if (active) setQuote({ key: currentQuoteKey, price, error: '' });
+        })
+        .catch((error) => {
+          if (active) {
+            setQuote({
+              key: currentQuoteKey,
+              price: null,
+              error: error.message || 'Não foi possível calcular o valor.'
+            });
+          }
+        });
+    }, 400);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [service, formSpecs, currentQuoteKey, quantityError]);
+
+  const quoteLoading = Boolean(service) && !quantityError && quote.key !== currentQuoteKey;
+  const quoteError = quantityError || (!quoteLoading ? quote.error : '');
+  const totalCalculated = !quantityError && !quoteLoading && !quote.error && quote.price !== null ? quote.price : null;
+  const canSubmitOrder = !isSubmitting && !quantityError && !quoteLoading && totalCalculated !== null;
 
   if (!service) {
     return (
@@ -64,31 +111,6 @@ export function NovoPedido() {
     }));
   };
 
-  // Dynamic price calculation
-  const calculateTotal = () => {
-    let base = Number(service.priceFrom) || 0;
-    const qty = parseInt(formSpecs.quantidade, 10) || 1;
-
-    if (service.category === 'Comunicação Visual' && formSpecs.largura && formSpecs.altura) {
-      const m2 = (Number(formSpecs.largura) / 100) * (Number(formSpecs.altura) / 100);
-      base = m2 * 45.00 * qty;
-    } else if (service.category === 'Brindes & Copos') {
-      base = qty * 2.80;
-    } else if (qty > 1) {
-      if (qty >= 1000) base = service.priceFrom * 1.6;
-      else if (qty >= 500) base = service.priceFrom;
-      else if (qty >= 250) base = service.priceFrom * 0.75;
-      else base = service.priceFrom * 0.5;
-    }
-
-    if (String(formSpecs.acabamento || '').includes('Verniz Localizado')) {
-      base += 35.00;
-    }
-    return Math.max(15, base);
-  };
-
-  const totalCalculated = calculateTotal();
-
   const validateArtwork = () => {
     if (service.requirements?.uploadArte?.required && !uploadedFile) {
       addToast('Por favor, faça o upload do arquivo de arte gráfica antes de continuar.', 'warning');
@@ -99,7 +121,7 @@ export function NovoPedido() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isSubmitting || !validateArtwork()) return;
+    if (!canSubmitOrder || !validateArtwork()) return;
 
     setIsSubmitting(true);
     try {
@@ -117,7 +139,7 @@ export function NovoPedido() {
   };
 
   const handleAddToCart = () => {
-    if (!validateArtwork()) return;
+    if (!canSubmitOrder || !validateArtwork()) return;
     const specsSummary = Object.entries(formSpecs)
       .map(([k, v]) => `${k}: ${v}`)
       .join(' • ');
@@ -204,6 +226,49 @@ export function NovoPedido() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {Object.entries(service.requirements || {}).map(([key, config]) => {
                 if (key === 'uploadArte') return null;
+
+                if (key === 'quantidade' && config.type === 'select') {
+                  const options = config.options || [];
+                  return (
+                    <div key={key} className="sm:col-span-2">
+                      <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+                        {config.label}
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={100000}
+                        step={1}
+                        value={formSpecs[key] ?? ''}
+                        onChange={(e) =>
+                          handleSpecChange(key, e.target.value === '' ? '' : Number(e.target.value))
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs font-semibold text-gray-900 focus:bg-white focus:outline-none focus:border-brand-navy transition"
+                      />
+                      {options.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mt-2">
+                          {options.map(opt => {
+                            const isSelected = Number(formSpecs[key]) === Number(opt);
+                            return (
+                              <button
+                                key={opt}
+                                type="button"
+                                onClick={() => handleSpecChange(key, Number(opt))}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                                  isSelected
+                                    ? 'bg-brand-navy text-white border-brand-navy'
+                                    : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-brand-navy/50'
+                                }`}
+                              >
+                                {opt} un.
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
 
                 if (config.type === 'select') {
                   return (
@@ -325,15 +390,18 @@ export function NovoPedido() {
             {/* Total Price Display */}
             <div className="pt-3 border-t border-gray-200">
               <span className="text-xs text-gray-400 block font-bold uppercase">
-                Total Estimado do Pedido
+                Total Calculado do Pedido
               </span>
-              <div className="flex items-baseline justify-between mt-1">
-                <span className="text-2xl sm:text-3xl font-black text-brand-navy">
-                  {formatCurrency(totalCalculated)}
-                </span>
-                <span className="text-xs text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                  PIX 5% OFF à vista
-                </span>
+              <div className="flex items-baseline justify-between mt-1 gap-2">
+                {quoteLoading ? (
+                  <span className="text-base font-bold text-gray-500">Calculando...</span>
+                ) : quoteError ? (
+                  <span className="text-xs font-semibold text-rose-600">{quoteError}</span>
+                ) : (
+                  <span className="text-2xl sm:text-3xl font-black text-brand-navy">
+                    {formatCurrency(totalCalculated)}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -342,9 +410,9 @@ export function NovoPedido() {
               <button
                 type="button"
                 onClick={handleSubmit}
-                disabled={isSubmitting}
+                disabled={!canSubmitOrder}
                 className={`w-full py-3.5 px-4 rounded-xl font-black text-sm text-gray-950 transition-all shadow-md flex items-center justify-center gap-2 ${
-                  isSubmitting
+                  !canSubmitOrder
                     ? 'bg-gray-300 cursor-not-allowed text-gray-600'
                     : 'bg-[#ffdd00] hover:bg-[#ffe633] hover:scale-[1.02]'
                 }`}
@@ -365,8 +433,8 @@ export function NovoPedido() {
               <button
                 type="button"
                 onClick={handleAddToCart}
-                disabled={isSubmitting}
-                className="w-full py-2.5 px-4 rounded-xl border border-brand-navy text-brand-navy hover:bg-brand-navy/5 font-bold text-xs transition flex items-center justify-center gap-2"
+                disabled={!canSubmitOrder}
+                className="w-full py-2.5 px-4 rounded-xl border border-brand-navy text-brand-navy hover:bg-brand-navy/5 disabled:opacity-50 disabled:cursor-not-allowed font-bold text-xs transition flex items-center justify-center gap-2"
               >
                 <ShoppingCart className="w-4 h-4" />
                 <span>Adicionar ao Carrinho</span>

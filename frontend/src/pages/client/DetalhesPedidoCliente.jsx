@@ -9,11 +9,12 @@ import {
   AlertTriangle,
   UploadCloud,
   FileText,
-  Send
+  Send,
+  Download
 } from 'lucide-react';
 
 export function DetalhesPedidoCliente() {
-  const { orders, selectedOrderId, navigateTo, submitClientCorrection, addToast } = useApp();
+  const { orders, selectedOrderId, navigateTo, submitClientCorrection, downloadArtwork, addToast } = useApp();
 
   const order = orders.find(o => o.id === selectedOrderId) || orders[0];
 
@@ -285,6 +286,16 @@ export function DetalhesPedidoCliente() {
                 </div>
 
                 <div className="flex items-center gap-2 self-end sm:self-center">
+                  {typeof art.artworkId === 'number' && (
+                    <button
+                      type="button"
+                      onClick={() => downloadArtwork(order, art)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-brand-navy text-brand-navy hover:bg-brand-navy/5 text-[11px] font-bold transition"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Baixar</span>
+                    </button>
+                  )}
                   <span className="text-[11px] text-gray-400 font-medium">
                     {art.status === 'APROVADA' ? 'Versão Final Aprovada' : 'Arquivo Arquivado'}
                   </span>

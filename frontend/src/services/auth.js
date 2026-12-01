@@ -71,28 +71,45 @@ export function mapAdminUser(user) {
   };
 }
 
-export async function apiRequest(path, { method = 'GET', body, authenticated = true } = {}) {
-  const headers = { 'Content-Type': 'application/json' };
+export const ARTWORK_EXTENSIONS = ['.pdf', '.cdr', '.ai', '.psd', '.png', '.jpg', '.jpeg', '.tif', '.tiff'];
+export const ARTWORK_MAX_BYTES = 100 * 1024 * 1024;
+
+function buildHeaders(method, authenticated, json = true) {
+  const headers = {};
+  if (json) headers['Content-Type'] = 'application/json';
   if (API_URL.includes('ngrok')) headers['ngrok-skip-browser-warning'] = 'true';
   if (authenticated && !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase()) && getToken()) {
     headers['X-CSRF-Token'] = getToken();
   }
-  let response;
+  return headers;
+}
+
+function throwApiError(response, data, authenticated) {
+  if (response.status === 401 && authenticated) expire();
+  const detail = data?.detail;
+  throw new Error(response.status >= 500 ? 'Serviço indisponível. Tente novamente.' :
+    typeof detail === 'string' ? detail : Array.isArray(detail) ?
+      detail.map(item => `${item.loc.at(-1)}: ${item.msg}`).join(' • ') : 'Não foi possível concluir a solicitação.');
+}
+
+async function fetchWithNetworkError(url, options) {
   try {
-    response = await fetch(`${API_URL}${path}`, {
-      method, headers, body: body === undefined ? undefined : JSON.stringify(body),
-      credentials: 'include',
-      signal: AbortSignal.timeout(15000)
-    });
-  } catch { throw new Error('Não foi possível conectar à API. Tente novamente.'); }
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    if (response.status === 401 && authenticated) expire();
-    const detail = data?.detail;
-    throw new Error(response.status >= 500 ? 'Serviço indisponível. Tente novamente.' :
-      typeof detail === 'string' ? detail : Array.isArray(detail) ?
-        detail.map(item => `${item.loc.at(-1)}: ${item.msg}`).join(' • ') : 'Não foi possível concluir a solicitação.');
+    return await fetch(url, options);
+  } catch {
+    throw new Error('Não foi possível conectar à API. Tente novamente.');
   }
+}
+
+export async function apiRequest(path, { method = 'GET', body, authenticated = true } = {}) {
+  const response = await fetchWithNetworkError(`${API_URL}${path}`, {
+    method,
+    headers: buildHeaders(method, authenticated, true),
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: 'include',
+    signal: AbortSignal.timeout(15000)
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throwApiError(response, data, authenticated);
   return data;
 }
 
@@ -126,7 +143,22 @@ export const clientApi = {
       email: client.email,
       address: client.address
     }
+  })),
+  update: async (id, client) => mapClient(await apiRequest(`/clients/${id}`, {
+    method: 'PATCH',
+    body: {
+      name: client.name,
+      cpf_cnpj: client.document,
+      phone: client.phone,
+      email: client.email,
+      address: client.address
+    }
   }))
+};
+
+export const settingsApi = {
+  get: () => apiRequest('/settings', { authenticated: false }),
+  save: (settings) => apiRequest('/settings', { method: 'PUT', body: settings })
 };
 
 export const userApi = {
@@ -161,6 +193,14 @@ const mapOrder = (item) => ({
 
 export const orderApi = {
   list: async () => (await apiRequest('/orders', { authenticated: true })).map(mapOrder),
+  quote: async (serviceId, specs = {}) => {
+    const data = await apiRequest('/orders/quote', {
+      method: 'POST',
+      body: { service_id: serviceId, specs },
+      authenticated: true
+    });
+    return Number(data.price);
+  },
   create: async (order) => mapOrder(await apiRequest('/orders', { method: 'POST', body: {
     service_id: order.serviceId, specs: order.specs || {}, observations: order.observations || ''
   }, authenticated: true })),
@@ -170,4 +210,34 @@ export const orderApi = {
     authenticated: true
   })),
   update: async (id, patch) => mapOrder(await apiRequest(`/orders/${id}`, { method: 'PATCH', body: patch, authenticated: true }))
+};
+
+export const artworkApi = {
+  upload: async (dbId, file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await fetchWithNetworkError(`${API_URL}/orders/${dbId}/artworks`, {
+      method: 'POST',
+      headers: buildHeaders('POST', true, false),
+      body: formData,
+      credentials: 'include',
+      signal: AbortSignal.timeout(10 * 60 * 1000)
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throwApiError(response, data, true);
+    return data;
+  },
+  download: async (dbId, artworkId) => {
+    const response = await fetchWithNetworkError(`${API_URL}/orders/${dbId}/artworks/${artworkId}`, {
+      method: 'GET',
+      headers: buildHeaders('GET', true, false),
+      credentials: 'include',
+      signal: AbortSignal.timeout(10 * 60 * 1000)
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      throwApiError(response, data, true);
+    }
+    return response.blob();
+  }
 };

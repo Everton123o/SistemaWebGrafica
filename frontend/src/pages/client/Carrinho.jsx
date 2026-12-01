@@ -5,34 +5,19 @@ import { ShoppingCart, Trash2, ArrowRight, ArrowLeft, MapPin, LoaderCircle } fro
 
 export function Carrinho() {
   const { cart, removeFromCart, clearCart, createOrder, navigateTo, addToast } = useApp();
-  const [coupon, setCoupon] = useState('BEMVINDOPRINT10');
-  const [appliedCoupon, setAppliedCoupon] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const subtotal = cart.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
-  const discount = appliedCoupon ? subtotal * 0.10 : 0;
-  const total = subtotal - discount;
-
-  const handleApplyCoupon = (e) => {
-    e.preventDefault();
-    if (coupon.trim().toUpperCase() === 'BEMVINDOPRINT10') {
-      setAppliedCoupon(true);
-      addToast('Cupom BEMVINDOPRINT10 de 10% aplicado com sucesso!', 'success');
-    } else {
-      setAppliedCoupon(false);
-      addToast('Cupom inválido ou expirado.', 'error');
-    }
-  };
+  const total = subtotal;
 
   const handleFinalizeOrders = async () => {
     if (isSubmitting || cart.length === 0) return;
     setIsSubmitting(true);
-    const couponNote = appliedCoupon ? `[Cupom ${coupon.trim().toUpperCase()} aplicado - 10%] ` : '';
     let createdCount = 0;
 
     try {
       for (const item of cart) {
-        const obs = `${couponNote}${item.observations || ''}`.trim();
+        const obs = (item.observations || '').trim();
         const result = await createOrder(
           {
             serviceId: item.serviceId,
@@ -144,35 +129,12 @@ export function Carrinho() {
                 Resumo da Compra
               </h3>
 
-              {/* Coupon Form */}
-              <form onSubmit={handleApplyCoupon} className="flex gap-2">
-                <input
-                  type="text"
-                  value={coupon}
-                  onChange={(e) => setCoupon(e.target.value)}
-                  placeholder="Cupom de desconto"
-                  className="flex-1 px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs font-bold uppercase text-gray-800 focus:bg-white focus:outline-none focus:border-brand-navy"
-                />
-                <button
-                  type="submit"
-                  className="px-3.5 py-2 bg-brand-navy hover:bg-brand-dark text-white text-xs font-bold rounded-xl transition"
-                >
-                  Aplicar
-                </button>
-              </form>
-
               {/* Price details */}
               <div className="space-y-2 text-xs pt-2 border-t border-gray-100">
                 <div className="flex justify-between text-gray-600">
                   <span>Subtotal:</span>
                   <span className="font-semibold">{formatCurrency(subtotal)}</span>
                 </div>
-                {appliedCoupon && (
-                  <div className="flex justify-between text-emerald-600 font-bold">
-                    <span>Desconto (BEMVINDOPRINT10 - 10%):</span>
-                    <span>- {formatCurrency(discount)}</span>
-                  </div>
-                )}
                 <div className="flex justify-between text-gray-600">
                   <span className="flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-gray-400" />
@@ -184,7 +146,7 @@ export function Carrinho() {
 
               {/* Total */}
               <div className="pt-3 border-t border-gray-200 flex justify-between items-baseline">
-                <span className="text-xs font-bold uppercase text-gray-500">Total Estimado:</span>
+                <span className="text-xs font-bold uppercase text-gray-500">Total:</span>
                 <span className="text-2xl font-black text-brand-navy">
                   {formatCurrency(total)}
                 </span>
