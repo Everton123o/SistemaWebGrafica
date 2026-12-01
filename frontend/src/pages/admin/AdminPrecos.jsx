@@ -3,25 +3,44 @@ import { useApp } from '../../context/useApp';
 import { DollarSign, Sliders, Save, Percent, Layers, ShieldCheck } from 'lucide-react';
 
 export function AdminPrecos() {
-  const { settings, updateSettings } = useApp();
+  const { settings, settingsLoaded, updateSettings } = useApp();
 
-  const [markupPercentage, setMarkupPercentage] = useState(settings.markupPercentage || 45);
-  const [squareMeterLonaRate, setSquareMeterLonaRate] = useState(settings.squareMeterLonaRate || 38.00);
-  const [thousandCoucheRate, setThousandCoucheRate] = useState(settings.thousandCoucheRate || 48.00);
-  const [uvVarnishFee, setUvVarnishFee] = useState(settings.uvVarnishFee || 35.00);
-  const [minUrgencyHours, setMinUrgencyHours] = useState(settings.minUrgencyHours || 24);
+  if (!settingsLoaded) {
+    return (
+      <div className="max-w-4xl mx-auto bg-white rounded-2xl border border-gray-200/90 p-8 text-center text-sm text-gray-500">
+        Carregando configurações...
+      </div>
+    );
+  }
+
+  return <AdminPrecosForm key={JSON.stringify(settings)} settings={settings} updateSettings={updateSettings} />;
+}
+
+function AdminPrecosForm({ settings, updateSettings }) {
+  const [markupPercentage, setMarkupPercentage] = useState(settings.markupPercentage ?? 45);
+  const [squareMeterLonaRate, setSquareMeterLonaRate] = useState(settings.squareMeterLonaRate ?? 38.00);
+  const [thousandCoucheRate, setThousandCoucheRate] = useState(settings.thousandCoucheRate ?? 48.00);
+  const [uvVarnishFee, setUvVarnishFee] = useState(settings.uvVarnishFee ?? 35.00);
+  const [minUrgencyHours, setMinUrgencyHours] = useState(settings.minUrgencyHours ?? 24);
   const [freeFileCheck, setFreeFileCheck] = useState(settings.freeFileCheck !== false);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    updateSettings({
-      markupPercentage: Number(markupPercentage),
-      squareMeterLonaRate: Number(squareMeterLonaRate),
-      thousandCoucheRate: Number(thousandCoucheRate),
-      uvVarnishFee: Number(uvVarnishFee),
-      minUrgencyHours: Number(minUrgencyHours),
-      freeFileCheck
-    });
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      await updateSettings({
+        markupPercentage: Number(markupPercentage),
+        squareMeterLonaRate: Number(squareMeterLonaRate),
+        thousandCoucheRate: Number(thousandCoucheRate),
+        uvVarnishFee: Number(uvVarnishFee),
+        minUrgencyHours: Number(minUrgencyHours),
+        freeFileCheck
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -181,10 +200,11 @@ export function AdminPrecos() {
         <div className="flex justify-end">
           <button
             type="submit"
-            className="px-6 py-3 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-black text-xs sm:text-sm shadow-md transition flex items-center gap-2"
+            disabled={isSaving}
+            className="px-6 py-3 rounded-xl bg-brand-navy hover:bg-brand-dark disabled:opacity-60 text-white font-black text-xs sm:text-sm shadow-md transition flex items-center gap-2"
           >
             <Save className="w-4 h-4" />
-            <span>Salvar Configurações de Preços e Margens</span>
+            <span>{isSaving ? 'Salvando...' : 'Salvar Configurações de Preços e Margens'}</span>
           </button>
         </div>
 

@@ -1,10 +1,12 @@
 import React, { useState, useRef } from 'react';
 import { UploadCloud, CheckCircle2, Trash2, RefreshCw, FileText, Image as ImageIcon } from 'lucide-react';
+import { ARTWORK_EXTENSIONS, ARTWORK_MAX_BYTES } from '../../services/auth.js';
 
 export function FileUploadZone({ onFileSelect, selectedFile, onRemoveFile, label = 'Envio da Arte Gráfica' }) {
   const [isDragging, setIsDragging] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(selectedFile ? 100 : 0);
   const [isSimulatingUpload, setIsSimulatingUpload] = useState(false);
+  const [error, setError] = useState('');
   const fileInputRef = useRef(null);
 
   const handleDragOver = (e) => {
@@ -31,6 +33,18 @@ export function FileUploadZone({ onFileSelect, selectedFile, onRemoveFile, label
   };
 
   const processFile = (file) => {
+    const extension = file.name.includes('.') ? `.${file.name.split('.').pop().toLowerCase()}` : '';
+    if (!ARTWORK_EXTENSIONS.includes(extension)) {
+      setError('Formato não permitido. Envie PDF, CDR, AI, PSD, PNG, JPG ou TIFF.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    if (file.size <= 0 || file.size > ARTWORK_MAX_BYTES) {
+      setError('O arquivo deve ter entre 1 byte e 100 MB.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    setError('');
     setIsSimulatingUpload(true);
     setUploadProgress(20);
 
@@ -62,6 +76,7 @@ export function FileUploadZone({ onFileSelect, selectedFile, onRemoveFile, label
   };
 
   const handleClear = () => {
+    setError('');
     setUploadProgress(0);
     setIsSimulatingUpload(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -76,9 +91,13 @@ export function FileUploadZone({ onFileSelect, selectedFile, onRemoveFile, label
           <span>{label}</span>
         </label>
         <span className="text-[11px] text-gray-500">
-          Formatos: PDF/X-1a, CDR, AI, PSD, PNG ou JPG (até 100MB)
+          Formatos: PDF, CDR, AI, PSD, PNG, JPG ou TIFF (até 100MB)
         </span>
       </div>
+
+      {error && (
+        <p className="text-xs font-semibold text-rose-600">{error}</p>
+      )}
 
       {!selectedFile ? (
         <div
@@ -97,7 +116,7 @@ export function FileUploadZone({ onFileSelect, selectedFile, onRemoveFile, label
             type="file"
             onChange={handleInputChange}
             className="hidden"
-            accept=".pdf,.cdr,.ai,.psd,.png,.jpg,.jpeg,.tiff"
+            accept={ARTWORK_EXTENSIONS.join(',')}
           />
 
           <div className="w-12 h-12 rounded-full bg-brand-navy/5 text-brand-navy flex items-center justify-center mx-auto mb-3">
@@ -191,7 +210,7 @@ export function FileUploadZone({ onFileSelect, selectedFile, onRemoveFile, label
             type="file"
             onChange={handleInputChange}
             className="hidden"
-            accept=".pdf,.cdr,.ai,.psd,.png,.jpg,.jpeg,.tiff"
+            accept={ARTWORK_EXTENSIONS.join(',')}
           />
         </div>
       )}

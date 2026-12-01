@@ -1,4 +1,5 @@
-import { authApi, clientApi, userApi, serviceApi, orderApi, clearToken, saveToken, getToken, mapUser } from '../services/auth.js';
+import { authApi, clientApi, userApi, serviceApi, orderApi, settingsApi, artworkApi, clearToken, saveToken, getToken, mapUser } from '../services/auth.js';
+import { triggerBlobDownload } from '../utils/download.js';
 import React, { useState, useEffect } from 'react';
 import { AppContext } from './useApp';
 import {
@@ -81,10 +82,8 @@ export function AppProvider({ children }) {
   const usersLoading = Boolean(userFetchKey && usersState.ownerKey !== userFetchKey);
   const usersError = userFetchKey && usersState.ownerKey === userFetchKey ? usersState.error : '';
 
-  const [settings, setSettings] = useState(() => {
-    const saved = localStorage.getItem('printpro_settings');
-    return saved ? JSON.parse(saved) : INITIAL_SETTINGS;
-  });
+  const [settings, setSettings] = useState(INITIAL_SETTINGS);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   const [cart, setCart] = useState([]);
   const [toasts, setToasts] = useState([]);
@@ -189,10 +188,18 @@ export function AppProvider({ children }) {
     return () => { active = false; };
   }, [currentUser]);
 
-  // Persist settings
   useEffect(() => {
-    localStorage.setItem('printpro_settings', JSON.stringify(settings));
-  }, [settings]);
+    let active = true;
+    settingsApi.get()
+      .then((data) => {
+        if (active && data) setSettings(data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setSettingsLoaded(true);
+      });
+    return () => { active = false; };
+  }, []);
 
   // Toast helper
   const addToast = (message, type = 'success') => {
@@ -264,30 +271,55 @@ export function AppProvider({ children }) {
 
   const operatorName = currentUser?.name || 'Operador da Gráfica';
 
+  const uploadArtwork = async (order, file) => {
+    if (!order || typeof order.dbId !== 'number') {
+      throw new Error('Pedido não encontrado no servidor.');
+    }
+    const rawFile = file?.raw || file;
+    if (!rawFile) {
+      throw new Error('Nenhum arquivo selecionado.');
+    }
+    return artworkApi.upload(order.dbId, rawFile);
+  };
+
+  const downloadArtwork = async (order, art) => {
+    if (!order || typeof order.dbId !== 'number' || typeof art?.artworkId !== 'number') {
+      addToast('Arquivo indisponível para download.', 'error');
+      return;
+    }
+    try {
+      const blob = await artworkApi.download(order.dbId, art.artworkId);
+      triggerBlobDownload(blob, art.filename || `arte-v${art.version || 1}`);
+    } catch (error) {
+      addToast(error.message || 'Erro ao baixar arquivo de arte.', 'error');
+    }
+  };
+
   // Client creates an order
   const createOrder = async (orderData, { navigate = true } = {}) => {
     try {
       let saved = await orderApi.create(orderData);
       const localPreview = orderData.file?.preview || null;
 
-      if (orderData.file && typeof saved.dbId === 'number') {
-        const initialArt = [
-          {
-            version: 1,
-            filename: orderData.file.name || 'arte_enviada.pdf',
-            fileSize: orderData.file.size ? `${(orderData.file.size / (1024 * 1024)).toFixed(2)} MB` : '0.00 MB',
-            uploadedAt: new Date().toISOString(),
-            status: 'EM_ANALISE'
-          }
-        ];
-        saved = await orderApi.submitCorrection(saved.dbId, { art_versions: initialArt });
-        if (localPreview && saved.artVersions?.length > 0) {
+      if (orderData.file?.raw && typeof saved.dbId === 'number') {
+        try {
+          const res = await artworkApi.upload(saved.dbId, orderData.file.raw);
+          const uploadedVersion = localPreview
+            ? { ...res.artVersion, previewUrl: localPreview }
+            : res.artVersion;
           saved = {
             ...saved,
-            artVersions: saved.artVersions.map((v, idx) =>
-              idx === 0 ? { ...v, previewUrl: localPreview } : v
-            )
+            status: 'EM_ANALISE',
+            artVersions: [...(saved.artVersions || []), uploadedVersion]
           };
+        } catch (uploadError) {
+          setOrders(prev => [saved, ...prev]);
+          setSelectedOrderId(saved.id);
+          addToast(`Pedido #${saved.id} criado, mas o envio da arte falhou: ${uploadError.message}`, 'warning');
+          if (navigate) {
+            navigateTo('detalhes-pedido-cliente', { orderId: saved.id });
+          }
+          return { ok: true, order: saved };
         }
       }
 
@@ -307,64 +339,33 @@ export function AppProvider({ children }) {
   // Client submits correction (Arte v2 / v3)
   const submitClientCorrection = async (orderId, newFile, note = '') => {
     const targetOrder = orders.find(o => o.id === orderId);
-    if (!targetOrder) {
+    if (!targetOrder || typeof targetOrder.dbId !== 'number') {
       addToast('Pedido não encontrado.', 'error');
       return { ok: false, error: 'Pedido não encontrado.' };
     }
-
-    const currentVersions = targetOrder.artVersions || [];
-    const newVersionNum = currentVersions.length + 1;
-    const newVersion = {
-      version: newVersionNum,
-      filename: newFile?.name || `arte_corrigida_v${newVersionNum}.pdf`,
-      fileSize: newFile?.size ? `${(newFile.size / (1024 * 1024)).toFixed(2)} MB` : '0.00 MB',
-      uploadedAt: new Date().toISOString(),
-      status: 'EM_ANALISE',
-      clientCorrectionNote: note,
-      previewUrl: newFile?.preview || null
-    };
-
-    const updatedVersions = [...currentVersions, newVersion];
-    const updatedTimeline = [
-      ...(targetOrder.timeline || []),
-      {
-        step: `Correção Enviada (Arte v${newVersionNum})`,
-        date: new Date().toLocaleString('pt-BR'),
-        author: targetOrder.clientName || currentUser?.name || 'Cliente',
-        done: true
-      },
-      {
-        step: 'Reanálise Técnica de Pré-Impressão',
-        date: new Date().toLocaleString('pt-BR'),
-        author: operatorName,
-        done: false,
-        active: true
-      }
-    ];
+    if (!newFile?.raw) {
+      addToast('Selecione um arquivo de arte válido.', 'error');
+      return { ok: false, error: 'Arquivo inválido.' };
+    }
 
     try {
-      let mergedOrder = {
-        ...targetOrder,
-        status: 'EM_ANALISE',
-        artVersions: updatedVersions,
-        timeline: updatedTimeline,
-        ...(note.trim() ? { observations: note.trim() } : {})
-      };
-
-      if (typeof targetOrder.dbId === 'number') {
+      const res = await artworkApi.upload(targetOrder.dbId, newFile.raw);
+      const trimmedNote = note.trim();
+      if (trimmedNote) {
+        const updatedVersions = [
+          ...(targetOrder.artVersions || []),
+          { ...res.artVersion, clientCorrectionNote: trimmedNote }
+        ];
         const saved = await orderApi.submitCorrection(targetOrder.dbId, {
           art_versions: serializeArtVersions(updatedVersions),
-          ...(note.trim() ? { observations: note.trim() } : {})
+          observations: trimmedNote
         });
-        mergedOrder = {
-          ...saved,
-          status: 'EM_ANALISE',
-          artVersions: updatedVersions,
-          timeline: updatedTimeline
-        };
+        setOrders(prev => prev.map(o => (o.id === orderId ? saved : o)));
+      } else {
+        const items = await orderApi.list();
+        setOrders(items);
       }
 
-      setOrders(prev => prev.map(o => (o.id === orderId ? mergedOrder : o)));
       addToast(`Correção da Arte para o pedido #${orderId} enviada com sucesso! Pedido voltou para análise.`, 'success');
       return { ok: true };
     } catch (error) {
@@ -435,9 +436,10 @@ export function AppProvider({ children }) {
       if (typeof targetOrder.dbId === 'number') {
         const saved = await orderApi.update(targetOrder.dbId, {
           status: 'AGUARDANDO_CORRECAO',
+          art_versions: serializeArtVersions(updatedVersions),
           timeline: updatedTimeline
         });
-        mergedOrder = { ...saved, artVersions: updatedVersions };
+        mergedOrder = saved;
       }
 
       setOrders(prev => prev.map(o => (o.id === orderId ? mergedOrder : o)));
@@ -495,9 +497,10 @@ export function AppProvider({ children }) {
       if (typeof targetOrder.dbId === 'number') {
         const saved = await orderApi.update(targetOrder.dbId, {
           status: 'APROVADO',
+          art_versions: serializeArtVersions(updatedVersions),
           timeline: updatedTimeline
         });
-        mergedOrder = { ...saved, artVersions: updatedVersions };
+        mergedOrder = saved;
       }
 
       setOrders(prev => prev.map(o => (o.id === orderId ? mergedOrder : o)));
@@ -550,7 +553,7 @@ export function AppProvider({ children }) {
           production_stage: 'Impressão',
           timeline: updatedTimeline
         });
-        mergedOrder = { ...saved, artVersions: targetOrder.artVersions };
+        mergedOrder = saved;
       }
 
       setOrders(prev => prev.map(o => (o.id === orderId ? mergedOrder : o)));
@@ -595,7 +598,7 @@ export function AppProvider({ children }) {
           production_stage: newStage,
           timeline: updatedTimeline
         });
-        mergedOrder = { ...saved, artVersions: targetOrder.artVersions };
+        mergedOrder = saved;
       }
 
       setOrders(prev => prev.map(o => (o.id === orderId ? mergedOrder : o)));
@@ -631,7 +634,7 @@ export function AppProvider({ children }) {
           quotation: nextQuotation,
           total_value: nextTotal
         });
-        mergedOrder = { ...saved, artVersions: targetOrder.artVersions };
+        mergedOrder = saved;
       }
 
       setOrders(prev => prev.map(o => (o.id === orderId ? mergedOrder : o)));
@@ -729,19 +732,45 @@ export function AppProvider({ children }) {
     }
   };
 
-  const updateClient = (clientId, patch) => {
-    setClientsState(prev => ({
-      ...prev,
-      items: prev.items.map(c => (c.id === clientId ? { ...c, ...patch } : c))
-    }));
-    addToast('Dados do cliente atualizados na sessão.', 'info');
+  const updateClient = async (clientId, patch) => {
+    try {
+      const updated = await clientApi.update(clientId, patch);
+      setClientsState(prev => ({
+        ...prev,
+        items: prev.items.map(c => (c.id === clientId ? updated : c))
+      }));
+      addToast('Cliente atualizado com sucesso!', 'success');
+      return updated;
+    } catch (error) {
+      addToast(error.message || 'Erro ao atualizar cliente.', 'error');
+      throw error;
+    }
   };
 
   // ==================== ADMIN PRICING ACTIONS ====================
 
-  const updateSettings = (newSettings) => {
-    setSettings(prev => ({ ...prev, ...newSettings }));
-    addToast('Configurações de preços e margens salvas com sucesso!', 'success');
+  const updateSettings = async (newSettings) => {
+    const merged = { ...settings, ...newSettings };
+    const payload = {
+      markupPercentage: Number(merged.markupPercentage),
+      squareMeterLonaRate: Number(merged.squareMeterLonaRate),
+      thousandCoucheRate: Number(merged.thousandCoucheRate),
+      uvVarnishFee: Number(merged.uvVarnishFee),
+      minUrgencyHours: parseInt(merged.minUrgencyHours, 10),
+      freeFileCheck: Boolean(merged.freeFileCheck),
+      storeAddress: String(merged.storeAddress ?? ''),
+      whatsappNumber: String(merged.whatsappNumber ?? ''),
+      contactEmail: String(merged.contactEmail ?? '')
+    };
+    try {
+      const saved = await settingsApi.save(payload);
+      setSettings(saved);
+      addToast('Configurações de preços e margens salvas com sucesso!', 'success');
+      return saved;
+    } catch (error) {
+      addToast(error.message || 'Erro ao salvar configurações.', 'error');
+      throw error;
+    }
   };
 
   // ==================== CART ACTIONS ====================
@@ -789,10 +818,13 @@ export function AppProvider({ children }) {
         clientsLoading,
         clientsError,
         settings,
+        settingsLoaded,
         cart,
         toasts,
         addToast,
         removeToast,
+        uploadArtwork,
+        downloadArtwork,
         createOrder,
         submitClientCorrection,
         requestCorrection,

@@ -13,7 +13,8 @@ import {
   Play,
   Send,
   Printer,
-  Info
+  Info,
+  Download
 } from 'lucide-react';
 
 export function AnalisePedido() {
@@ -25,6 +26,7 @@ export function AnalisePedido() {
     approveArtwork,
     releaseToProduction,
     updateQuotation,
+    downloadArtwork,
     addToast
   } = useApp();
 
@@ -283,11 +285,23 @@ export function AnalisePedido() {
 
             {/* File specs */}
             <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-2 text-xs">
-              <div className="flex justify-between">
+              <div className="flex justify-between items-center gap-2">
                 <span className="text-gray-500">Nome do Arquivo:</span>
-                <span className="font-mono font-bold text-gray-900">
-                  {latestArt?.filename || 'Nenhuma arte anexada'}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono font-bold text-gray-900">
+                    {latestArt?.filename || 'Nenhuma arte anexada'}
+                  </span>
+                  {typeof latestArt?.artworkId === 'number' && (
+                    <button
+                      type="button"
+                      onClick={() => downloadArtwork(order, latestArt)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand-navy text-white hover:bg-brand-dark text-[11px] font-bold transition"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Baixar</span>
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Tamanho:</span>
@@ -387,11 +401,21 @@ export function AnalisePedido() {
                         : 'bg-gray-50 border-gray-200'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-bold text-gray-900 font-mono">Arte v{art.version}</span>
                         <ArtStatusBadge status={art.status} />
                         <span className="text-[11px] text-gray-500">({art.filename})</span>
+                        {typeof art.artworkId === 'number' && (
+                          <button
+                            type="button"
+                            onClick={() => downloadArtwork(order, art)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-brand-navy/30 text-brand-navy hover:bg-brand-navy/5 text-[11px] font-bold transition"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>Baixar</span>
+                          </button>
+                        )}
                       </div>
                       <span className="text-[10px] text-gray-400">
                         {formatDate(art.uploadedAt, { withTime: true })}

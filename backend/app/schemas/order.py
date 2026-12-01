@@ -11,6 +11,12 @@ class OrderCreate(BaseModel):
     observations: str = Field(default="", max_length=1000)
 
 
+class OrderQuote(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    service_id: int = Field(gt=0)
+    specs: dict[str, str | int | float] = Field(default_factory=dict)
+
+
 class OrderClientUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     observations: str | None = Field(default=None, max_length=1000)
