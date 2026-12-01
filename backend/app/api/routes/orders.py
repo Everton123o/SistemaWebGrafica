@@ -3,13 +3,14 @@
 import logging
 import math
 import secrets
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import CurrentUser, DatabaseSession, require_staff
 from app.models.order import Order
+from app.models.app_settings import AppSettings
 from app.models.service import Service
 from app.models.user import User
 from app.repositories.order import OrderRepository
@@ -23,8 +24,10 @@ def serialize(order: Order):
     return OrderRead.from_order(order)
 
 
-def calculate_price(service: Service, specs: dict) -> float:
+def calculate_price(service: Service, specs: dict, pricing: dict | None = None) -> float:
     """The sole source of truth for order estimates persisted by the API."""
+    pricing = pricing or {}
+    markup = 1 + float(pricing.get("markupPercentage", 45)) / 100
     try:
         quantity_value = specs.get("quantidade", 1)
         quantity = int(quantity_value)
@@ -38,16 +41,18 @@ def calculate_price(service: Service, specs: dict) -> float:
                 if not 0 < value <= 100000:
                     raise ValueError
         if service.category == "Comunicação Visual" and specs.get("largura") and specs.get("altura"):
-            total = (float(specs["largura"]) / 100) * (float(specs["altura"]) / 100) * 45 * quantity
+            total = (float(specs["largura"]) / 100) * (float(specs["altura"]) / 100) * float(pricing.get("squareMeterLonaRate", 38)) * quantity * markup
+        elif "Cart" in service.category:
+            total = float(pricing.get("thousandCoucheRate", 48)) * quantity / 1000 * markup
         elif service.category == "Brindes & Copos":
             total = quantity * 2.8
         elif quantity > 1:
             factor = 1.6 if quantity >= 1000 else 1 if quantity >= 500 else .75 if quantity >= 250 else .5
-            total = service.price_from * factor
+            total = service.price_from * factor * markup
         else:
-            total = service.price_from
+            total = service.price_from * markup
         if "Verniz Localizado" in str(specs.get("acabamento", "")):
-            total += 35
+            total += float(pricing.get("uvVarnishFee", 35))
         if not all(isinstance(value, (str, int, float)) and len(str(value)) <= 200 for value in specs.values()):
             raise ValueError
         if not math.isfinite(total):
@@ -76,7 +81,8 @@ def create_order(payload: OrderCreate, session: Session = DatabaseSession, curre
     service = session.get(Service, payload.service_id)
     if not service or service.inactive:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Serviço inválido.")
-    price = calculate_price(service, payload.specs)
+    pricing_row = session.get(AppSettings, 1)
+    price = calculate_price(service, payload.specs, pricing_row.values if pricing_row else None)
     order = Order(
         code=f"PRP-{secrets.token_hex(6).upper()}", client_id=current_user.client_profile.id,
         client_name=current_user.name, client_email=current_user.email,
@@ -100,6 +106,12 @@ def submit_correction(order_id: int, payload: OrderClientUpdate,
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Pedido não encontrado.")
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(order, key, value)
+    if payload.art_versions is not None:
+        order.status = "EM_ANALISE"
+        order.timeline = [*(order.timeline or []), {
+            "step": "Nova versão de arte enviada", "date": datetime.utcnow().isoformat(),
+            "author": current_user.name, "done": True,
+        }]
     return serialize(repo.save(order))
 
 

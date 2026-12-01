@@ -22,6 +22,7 @@ class OrderStaffUpdate(BaseModel):
     status: str | None = Field(default=None, max_length=50)
     production_stage: str | None = Field(default=None, max_length=100)
     timeline: list[dict] | None = None
+    art_versions: list[dict] | None = None
     quotation: dict | None = None
     total_value: float | None = Field(default=None, ge=0)
     deadline: str | None = Field(default=None, max_length=50)

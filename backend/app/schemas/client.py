@@ -52,3 +52,29 @@ class ClientRead(BaseModel):
     address: str
     registration_details: Optional[dict[str, Any]] = None
     created_at: datetime
+
+
+class ClientUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Optional[str] = Field(default=None, min_length=1, max_length=150)
+    cpf_cnpj: Optional[str] = Field(default=None, min_length=11, max_length=18)
+    phone: Optional[str] = Field(default=None, min_length=1, max_length=30)
+    email: Optional[str] = Field(default=None, min_length=3, max_length=255)
+    address: Optional[str] = Field(default=None, min_length=1, max_length=255)
+
+    @field_validator("email")
+    @classmethod
+    def valid_update_email(cls, value):
+        if value is None:
+            return value
+        value = value.strip().lower()
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
+            raise ValueError("E-mail inválido.")
+        return value
+
+    @field_validator("cpf_cnpj")
+    @classmethod
+    def valid_update_document(cls, value):
+        if value is None:
+            return value
+        return ClientCreate.valid_document(value)
