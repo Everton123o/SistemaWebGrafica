@@ -1,0 +1,311 @@
+================================================================================
+RESUMO COMPLETO DO FRONTEND — SISTEMA WEB PARA GRÁFICA (PRINTPRO GRÁFICA)
+================================================================================
+
+Este documento reúne a visão arquitetural, as tecnologias utilizadas, os padrões
+de projeto, as práticas de engenharia de software e os próximos passos do
+frontend do projeto. Ele foi estruturado para que você consiga se situar no
+código, explicar decisões técnicas com segurança e planejar evoluções.
+
+
+--------------------------------------------------------------------------------
+1. VISÃO GERAL DO FRONTEND
+--------------------------------------------------------------------------------
+O frontend é uma SPA (Single Page Application) desenvolvida em React que atende
+três perfis de usuário em uma única interface:
+
+  1) CLIENTE (role backend: "client")
+     - Navega na loja (Home, Catálogo), configura pedidos com especificações
+       técnicas, envia arquivos de arte, gerencia carrinho, acompanha status e
+       envia correções de arte.
+     - Páginas em: frontend/src/pages/client/
+
+  2) RESPONSÁVEL DA GRÁFICA (role backend: "employee")
+     - Acompanha painel operacional, fila de pedidos, análise técnica/pré-impressão
+       de artes e etapas de produção.
+     - Páginas em: frontend/src/pages/responsavel/
+
+  3) ADMINISTRADOR (role backend: "admin")
+     - Acessa dashboard gerencial (com gráfico de faturamento), gerencia usuários
+       internos, clientes, catálogo de serviços e tabela de preços.
+     - Páginas em: frontend/src/pages/admin/
+
+  Além disso, há as telas públicas/standalone de autenticação:
+  - Login e Cadastro (frontend/src/pages/auth/).
+
+
+--------------------------------------------------------------------------------
+2. TECNOLOGIAS UTILIZADAS, PARA QUE SERVEM E POR QUE FORAM ESCOLHIDAS
+--------------------------------------------------------------------------------
+
+A) React 19 (react ^19.2.8, react-dom ^19.2.8)
+   - Para que serve: Biblioteca para construção da interface de usuário baseada
+     em componentes reutilizáveis e estado reativo.
+   - O que está sendo usado: Hooks nativos (useState, useEffect, useMemo,
+     useRef, useContext) e StrictMode no ponto de entrada (src/main.jsx).
+   - Por que React e não outros (Angular, Vue, Next.js)?
+     * Angular exige uma estrutura mais pesada (RxJS, módulos, TypeScript
+       obrigatório) para um projeto de escopo enxuto.
+     * Next.js traz SSR (Server-Side Rendering) e servidor Node em produção,
+       desnecessário aqui porque o sistema é uma aplicação web autenticada
+       (painel + loja) consumindo uma API FastAPI separada.
+     * React tem ecossistema maduro, curva rápida de entrega e alta
+       empregabilidade/padronização no mercado.
+
+B) Vite 8 (vite ^8.3.0 + @vitejs/plugin-react ^6.1.1)
+   - Para que serve: Bundler e servidor de desenvolvimento extremamente rápido
+     com HMR (Hot Module Replacement — atualiza a tela sem perder o estado).
+   - O que está sendo usado: Proxy reverso local em vite.config.js redirecionando
+     chamadas `/api/*` para `http://127.0.0.1:8000` (eliminando problemas de
+     CORS no desenvolvimento local), polling configurado para compatibilidade
+     em ambientes Windows/containers e `allowedHosts: true` (útil para túneis
+     como ngrok).
+   - Por que Vite e não Create React App (CRA) / Webpack puro?
+     * CRA foi descontinuado oficialmente pelo ecossistema React.
+     * Webpack puro exige configuração extensa e tem build/reload muito mais
+       lento. O Vite usa ESM nativo no dev e empacotamento otimizado no build.
+
+C) Tailwind CSS 3 (tailwindcss ^3.4.17, postcss ^8.5.29, autoprefixer ^10.6.1)
+   - Para que serve: Framework CSS utility-first para estilização rápida e
+     consistente diretamente no JSX.
+   - O que está sendo usado: Tema estendido em tailwind.config.js com paleta da
+     marca (`brand-dark`, `brand-navy`, `brand-cyan`, `brand-magenta`, `giv-*`),
+     fontes Google (`Sarabun` e `Inter` carregadas em index.html) e sombras
+     customizadas (`card`, `card-hover`, `glow-cyan`). Em src/index.css há
+     regras globais complementares (scrollbars, animações e classes do gráfico).
+   - Por que Tailwind e não Bootstrap, Material UI ou CSS Modules puros?
+     * Bootstrap e Material UI impõem identidade visual genérica ("cara de
+       template") e dificultam customizações finas sem sobrescrever CSS.
+     * CSS puro/Modules em múltiplos arquivos aumenta a troca de contexto e o
+       risco de estilos mortos. Tailwind acelera a prototipação mantendo design
+       system centralizado em tailwind.config.js.
+
+D) Lucide React (lucide-react ^1.52.0)
+   - Para que serve: Biblioteca de ícones vetoriais (SVG) leves em formato de
+     componentes React.
+   - Por que Lucide e não FontAwesome ou Material Icons?
+     * Lucide suporta tree-shaking nativo (só entra no bundle final o ícone que
+       você realmente importou), tem visual limpo e traço uniforme.
+
+E) Oxlint (oxlint ^1.81.0)
+   - Para que serve: Linter de JavaScript/React focado em altíssima velocidade
+     (escrito em Rust).
+   - O que está sendo usado: Configurado em frontend/.oxlintrc.json com os
+     plugins `react` e `oxc`, aplicando `react/rules-of-hooks` (erro) e
+     `react/only-export-components` (aviso).
+   - Por que Oxlint e não ESLint?
+     * Oxlint roda em milissegundos com configuração mínima, evitando o peso de
+       dezenas de plugins e parsers do ESLint neste estágio do projeto.
+
+F) Node.js Test Runner (`node --test`)
+   - Para que serve: Execução de testes unitários nativos do Node.js sem
+     instalar frameworks externos de teste.
+   - O que está sendo usado: `npm test` executa `node --test src/services/auth.test.js`,
+     validando login, restauração de sessão, tratamento de 401/rede, mapeamento
+     de papéis e limpeza de tokens.
+   - Por que `node --test` e não Jest?
+     * Jest exige configuração extra (Babel/ESM) para rodar módulos ES modernos.
+       O runner nativo do Node 24 funciona direto com zero dependências extras.
+       (Para testar componentes visuais no futuro, o próximo passo natural é
+       Vitest + React Testing Library.)
+
+G) Fetch API Nativa + AbortSignal (sem Axios)
+   - Para que serve: Comunicação HTTP com a API FastAPI em src/services/auth.js.
+   - O que está sendo usado: Função central `apiRequest` usando `fetch` nativo,
+     `credentials: 'include'` (envio automático de cookies HttpOnly) e
+     `AbortSignal.timeout(15000)` (timeout de 15 segundos).
+   - Por que Fetch nativo e não Axios?
+     * Navegadores modernos já possuem `fetch` e `AbortSignal.timeout` nativos,
+       evitando dependência externa adicional para algo que uma função wrapper
+       de ~25 linhas resolve de forma limpa.
+
+H) SVG Nativo + CSS para Gráficos (RevenueChart.jsx)
+   - Para que serve: Exibir a evolução do faturamento acumulado (7 dias, 30 dias,
+     12 meses) no painel administrativo.
+   - Por que SVG puro e não Chart.js ou Recharts?
+     * Bibliotecas de gráficos adicionam dezenas/centenas de KB ao bundle e
+       muitas vezes geram incompatibilidades de versão (especialmente com React
+       19). Um componente SVG próprio dá controle total do layout, animações e
+       acessibilidade (`prefers-reduced-motion`) com zero dependências extras.
+
+I) JavaScript (ESM + JSX) em vez de TypeScript
+   - Por que foi usado JS: Agilidade inicial de desenvolvimento sem etapa de
+     compilação de tipos.
+   - Trade-off: Contratos de dados entre frontend e backend dependem de atenção
+     manual nos mappers (`services/auth.js`) e testes, sem verificação estática
+     em tempo de compilação.
+
+
+--------------------------------------------------------------------------------
+3. ARQUITETURA DE SOFTWARE DO FRONTEND
+--------------------------------------------------------------------------------
+O frontend segue uma arquitetura em camadas simples e bem separada por
+responsabilidade dentro de `frontend/src/`:
+
+  src/
+   ├── main.jsx          -> Ponto de entrada (monta React no #root com StrictMode)
+   ├── App.jsx           -> Composição global (AppProvider + MainRouter + Layout)
+   ├── index.css         -> Diretivas Tailwind e estilos globais
+   ├── context/
+   │    └── AppContext.jsx -> Estado global da aplicação, sessão e ações de negócio
+   ├── services/
+   │    ├── auth.js        -> Cliente HTTP, proteção CSRF e Mappers de DTOs da API
+   │    └── auth.test.js   -> Testes unitários da camada de serviço/autenticação
+   ├── pages/            -> Telas completas divididas por perfil (auth, client,
+   │                        responsavel, admin)
+   ├── components/       -> Blocos reutilizáveis divididos por domínio:
+   │    ├── layout/        -> TopBar, Header, Navbar, Footer
+   │    ├── common/        -> Badge, Modal, Toast, RoleSwitcher
+   │    ├── shared/        -> FileUploadZone, OrderTimeline
+   │    ├── store/         -> HeroCarousel, ProductCard, ProductShowcase,
+   │    │                     PriceCalculatorWidget, CategoryMiniBanners, TrustSection
+   │    ├── auth/          -> AuthLayout
+   │    └── admin/         -> RevenueChart
+   ├── utils/
+   │    └── brazilianFormats.js -> Máscaras e validações (CPF, CNPJ, CEP, telefone,
+   │                               e-mail, moeda BRL, datas)
+   └── data/
+        └── mockData.js  -> Massa de dados inicial/fallback (serviços, pedidos,
+                            usuários, clientes, configurações)
+
+Fluxo de dados (Unidirecional):
+  Página/Componente -> chama ação do AppContext -> AppContext atualiza estado
+  e/ou chama service (`authApi`, `orderApi`, etc.) -> `apiRequest` envia HTTP
+  com cookie + header CSRF para `/api/...` -> Proxy do Vite encaminha para
+  FastAPI (`127.0.0.1:8000`) -> Resposta é convertida pelo Mapper -> Estado do
+  React re-renderiza a UI.
+
+Roteamento (Estado vs URL):
+  - Atualmente, a navegação é controlada pelo estado `currentView` dentro do
+    `AppContext` e renderizada via `switch (currentView)` em `MainRouter`
+    (src/App.jsx), sem `react-router-dom`.
+  - Por que foi feito assim inicialmente: Simplicidade para prototipar um
+    sistema multi-perfil rápido sem configurar rotas aninhadas ou histórico.
+  - Limitação conhecida: Recarregar a página (F5) volta para a view inicial do
+    perfil (`ROLE_HOME_VIEW`), e não há URLs compartilháveis por página (ex.:
+    `/pedidos/123`). Migrar para `react-router-dom` é um próximo passo direto.
+
+
+--------------------------------------------------------------------------------
+4. PADRÕES DE PROJETO (DESIGN PATTERNS) APLICADOS
+--------------------------------------------------------------------------------
+
+1) Provider / Context Pattern (`AppProvider` + hook `useApp`)
+   - Centraliza estado compartilhado (usuário logado, catálogo, pedidos,
+     carrinho, notificações toast e navegação) e evita "prop drilling" (passar
+     props por 5 níveis de componentes).
+
+2) Gateway / Service Layer (`src/services/auth.js`)
+   - Todo acesso HTTP passa por `apiRequest()`, que encapsula base URL,
+     headers padrão, credenciais (`credentials: 'include'`), CSRF, timeout e
+     normalização de erros. Os componentes nunca chamam `fetch` diretamente.
+
+3) Adapter / Mapper Pattern (`mapUser`, `mapClient`, `mapAdminUser`, `mapService`,
+   `mapOrder` em `src/services/auth.js`)
+   - Traduz o contrato do backend Python (`snake_case`, ex.: `cpf_cnpj`,
+     `price_from`, `total_value`, roles `client`/`employee`/`admin`) para o
+     contrato do frontend React (`camelCase`, ex.: `priceFrom`, `totalValue`,
+     roles `CLIENTE`/`RESPONSAVEL_GRAFICA`/`ADMINISTRADOR`).
+   - Benefício: Se o backend renomear um campo, ajusta-se apenas o mapper, sem
+     quebrar dezenas de componentes visuais.
+
+4) Guard / Role-Based Access Control (RBAC) na UI (`MainRouter` em `src/App.jsx`)
+   - Antes de renderizar qualquer tela:
+     * Verifica `authLoading` para evitar piscar tela de login enquanto valida
+       `/auth/me`.
+     * Bloqueia views privadas se `!currentUser` (permitindo apenas
+       `publicViews`: `home`, `catalogo`, `login`, `cadastro`).
+     * Bloqueia prefixos `admin-*` e `resp-*` conforme o papel do usuário,
+       exibindo alerta acessível (`role="alert"`) e botão de retorno seguro.
+   - Nota de segurança: A autorização real continua garantida no backend; o
+     guard no frontend melhora UX e evita exposição acidental de telas.
+
+5) Observer / Event-Driven para Sessão Expirada
+   - Quando a API responde `401` ou o timer de expiração zera, `expire()` em
+     `src/services/auth.js` limpa os dados locais e dispara
+     `window.dispatchEvent(new Event('auth:expired'))`.
+   - O `AppContext` escuta esse evento e limpa usuário, carrinho, pedidos e
+     redireciona para o login de forma desacoplada.
+
+6) Composição de Layout (Shell Pattern)
+   - Em `App.jsx`, telas de autenticação (`login`, `cadastro`) renderizam em
+     layout limpo, enquanto telas da loja/sistema compartilham o "casco" padrão:
+     `GivTopBar` -> `GivHeader` -> `GivNavbar` -> `<main>` -> `GivFooter` ->
+     `ToastContainer`.
+
+
+--------------------------------------------------------------------------------
+5. PRÁTICAS DE ENGENHARIA DE SOFTWARE E SEGURANÇA
+--------------------------------------------------------------------------------
+1) Segurança contra XSS e Roubo de Token:
+   - O JWT de acesso (`printpro_access`) fica em cookie `HttpOnly` definido pelo
+     backend — o JavaScript do frontend NÃO tem acesso ao JWT (proteção contra
+     XSS).
+   - No login/cadastro, chaves antigas `printpro_*` do `localStorage` de sessão
+     são limpas.
+
+2) Proteção contra CSRF (Double Submit Cookie):
+   - Para requisições que alteram estado (`POST`, `PATCH`, etc.), `apiRequest`
+     lê o token CSRF (`printpro_csrf` via `sessionStorage` ou cookie) e envia
+     no cabeçalho `X-CSRF-Token`, validado pelo middleware do FastAPI.
+
+3) Resiliência de Rede e Tratamento de Erros:
+   - Timeout fixo de 15s (`AbortSignal.timeout(15000)`).
+   - Erros `5xx` exibem mensagem genérica amigável ("Serviço indisponível")
+     sem vazar stack traces internos; erros `422` do FastAPI/Pydantic são
+     formatados campo a campo para exibição ao usuário.
+
+4) Validação e Formatação de Domínio Isolada:
+   - Lógica de CPF/CNPJ (incluindo cálculo de dígitos verificadores), CEP,
+     telefone, e-mail, moeda (`pt-BR` / `BRL`) e datas fica isolada em funções
+     puras testáveis em `src/utils/brazilianFormats.js`.
+
+5) Acessibilidade e Experiência do Usuário:
+   - Uso de `role="status"` durante carregamento de sessão e `role="alert"` em
+     bloqueios de permissão.
+   - Suporte a `@media (prefers-reduced-motion: reduce)` em `src/index.css`
+     para usuários sensíveis a animações.
+   - Feedback não bloqueante via sistema de Toasts (`ToastContainer`).
+
+6) Higiene de Código e Testes:
+   - Linter estático (`oxlint`) garantindo regras de hooks do React.
+   - Testes automatizados da camada crítica de autenticação (`auth.test.js`).
+
+
+--------------------------------------------------------------------------------
+6. PONTOS DE ATENÇÃO E PRÓXIMOS PASSOS PARA DECISÃO
+--------------------------------------------------------------------------------
+Para evoluir o frontend com maturidade de produção, considere os seguintes
+passos por ordem de prioridade:
+
+  1) Roteamento real com URLs (`react-router-dom`)
+     - Permitir links diretos (deep linking), uso do botão Voltar/Avançar do
+       navegador e preservação da página atual ao atualizar com F5.
+
+  2) Eliminar dependência residual de `mockData.js` e `localStorage`
+     - Hoje o `AppContext.jsx` inicializa `orders`, `clients`, `users` e
+       `services` com dados de `mockData.js` caso a API ainda não tenha dados ou
+       esteja offline, além de persistir `services` e `settings` no
+       `localStorage`.
+     - Próximo passo: Garantir que todas as ações (como upload real de arquivos
+       de arte via multipart/form-data, aprovação/reprovação no painel do
+       responsável e configurações da gráfica) persistam 100% no backend.
+
+  3) Modularizar o `AppContext.jsx`
+     - Com ~678 linhas, o `AppContext` concentra autenticação, catálogo,
+       pedidos, carrinho, usuários, clientes e toasts. Dividir em contextos
+       menores (`AuthContext`, `OrderContext`, `ToastContext`) reduzirá
+       re-renderizações desnecessárias e facilitará manutenção.
+
+  4) Ampliar cobertura de testes e tipagem
+     - Adicionar testes de componentes/fluxos com Vitest + React Testing
+       Library (ex.: fluxo de Login, NovoPedido e Cadastro).
+     - Avaliar adoção gradual de TypeScript (ou JSDoc tipado) para garantir
+       contratos estritos entre mappers e componentes.
+
+  5) Build e Otimização (Code Splitting)
+     - Ao adicionar `react-router-dom`, usar `React.lazy` + `Suspense` para
+       carregar painéis de `admin` e `responsavel` sob demanda, mantendo o
+       carregamento inicial da loja ainda mais leve.
+
+================================================================================
