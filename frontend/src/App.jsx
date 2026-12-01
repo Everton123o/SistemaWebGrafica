@@ -1,5 +1,6 @@
 import React from 'react';
-import { AppProvider, useApp } from './context/AppContext';
+import { AppProvider } from './context/AppContext';
+import { useApp } from './context/useApp';
 import { GivTopBar } from './components/layout/GivTopBar';
 import { GivHeader } from './components/layout/GivHeader';
 import { GivNavbar } from './components/layout/GivNavbar';
@@ -32,16 +33,41 @@ import { AdminServicos } from './pages/admin/AdminServicos';
 import { AdminPrecos } from './pages/admin/AdminPrecos';
 
 function MainRouter() {
-  const { currentView, currentUser, authLoading } = useApp();
+  const { currentView, currentUser, authLoading, navigateTo, ROLE_HOME_VIEW } = useApp();
   if (authLoading) return <div role="status" className="p-8 text-center">Verificando sessão...</div>;
   const publicViews = ['home', 'catalogo', 'login', 'cadastro'];
-  if (!currentUser && !publicViews.includes(currentView)) return <Login />;
-  if ((currentView.startsWith('admin-') && currentUser?.role !== 'ADMINISTRADOR') ||
-      (currentView.startsWith('resp-') && currentUser?.role !== 'RESPONSAVEL_GRAFICA')) {
-    return <div role="alert" className="p-8">Acesso restrito ao perfil autorizado.</div>;
+  if (!currentUser && !publicViews.includes(currentView)) {
+    return (
+      <>
+        <Login />
+        <ToastContainer />
+      </>
+    );
   }
+  const isBlocked =
+    (currentView.startsWith('admin-') && currentUser?.role !== 'ADMINISTRADOR') ||
+    (currentView.startsWith('resp-') && !['RESPONSAVEL_GRAFICA', 'ADMINISTRADOR'].includes(currentUser?.role));
+  const homeViewForRole = ROLE_HOME_VIEW[currentUser?.role] || 'home';
 
   const renderCurrentView = () => {
+    if (isBlocked) {
+      return (
+        <div role="alert" className="max-w-lg mx-auto my-12 bg-white rounded-2xl border border-rose-200 p-8 text-center shadow-sm space-y-4">
+          <h2 className="text-lg font-black text-gray-900">Acesso restrito ao perfil autorizado</h2>
+          <p className="text-xs text-gray-600">
+            Seu perfil atual não possui permissão para visualizar esta página.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigateTo(homeViewForRole)}
+            className="px-5 py-2.5 rounded-xl bg-brand-navy hover:bg-brand-dark text-white text-xs font-bold transition shadow-sm"
+          >
+            Voltar ao painel inicial
+          </button>
+        </div>
+      );
+    }
+
     switch (currentView) {
       // Client views
       case 'home':

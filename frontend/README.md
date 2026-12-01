@@ -1,16 +1,25 @@
-# React + Vite
+# Frontend — PrintPro Gráfica
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Interface web em React 19, Vite e Tailwind CSS v3 para o sistema da PrintPro Gráfica.
 
-Currently, two official plugins are available:
+## Scripts Disponíveis
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Execute dentro da pasta `frontend/`:
 
-## React Compiler
+- `npm run dev`: inicia o servidor de desenvolvimento Vite (`http://localhost:5173`) com proxy `/api` → `http://127.0.0.1:8000`.
+- `npm run build`: gera o bundle de produção em `frontend/dist`.
+- `npm run preview`: serve localmente o build gerado em `dist/`.
+- `npm run lint`: executa o linter `oxlint` em todo o código-fonte.
+- `npm test`: executa os testes unitários com `node --test` (`src/services/auth.test.js` e `src/utils/brazilianFormats.test.js`).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Estrutura Principal
 
-## Expanding the Oxlint configuration
+- `src/context/`: `AppContext.jsx` (estado global, autenticação e integração com API) e `useApp.js`.
+- `src/services/`: `auth.js` (cliente HTTP com cookies + CSRF, mapeamento de usuários, clientes, serviços e pedidos).
+- `src/utils/`: `brazilianFormats.js` (máscaras/validação de CPF, CNPJ, telefone, CEP e formatação de moeda/data).
+- `src/components/`: componentes de layout (`GivTopBar`, `GivHeader`, `GivNavbar`, `GivFooter`), loja (`HeroCarousel`, `CategoryMiniBanners`, `ProductShowcase`, `ProductCard`), painel admin (`RevenueChart`), compartilhados (`FileUploadZone`, `OrderTimeline`) e comuns (`Badge`, `Modal`, `Toast`).
+- `src/pages/`: páginas separadas por perfil (`auth/`, `client/`, `responsavel/`, `admin/`).
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Variáveis de Ambiente
+
+Veja `frontend/.env.example`. Em desenvolvimento local com Vite, não é necessário configurar `VITE_API_URL` pois o proxy redireciona `/api` automaticamente para `http://127.0.0.1:8000`.

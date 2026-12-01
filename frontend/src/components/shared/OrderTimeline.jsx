@@ -34,7 +34,7 @@ export function OrderTimeline({ timeline = [] }) {
               </div>
 
               {/* Text info */}
-              <div className="flex-1 bg-white p-3 rounded-xl border border-gray-100 shadow-2xs">
+              <div className="flex-1 bg-white p-3 rounded-xl border border-gray-100 shadow-sm">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                   <span className={`font-bold ${step.alert ? 'text-rose-700' : step.done ? 'text-gray-900' : 'text-gray-600'}`}>
                     {step.step}

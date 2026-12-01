@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Copy, Check, MapPin, Sparkles } from 'lucide-react';
-import { RoleSwitcher } from '../common/RoleSwitcher';
 
 export function GivTopBar() {
   const [copied, setCopied] = useState(false);
@@ -33,6 +32,7 @@ export function GivTopBar() {
           </span>
 
           <button
+            type="button"
             onClick={handleCopyCoupon}
             className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-all shadow-sm ${
               copied
@@ -57,11 +57,6 @@ export function GivTopBar() {
             </span>
           )}
         </div>
-
-        {/*/!* Right: Quick Role Switcher *!/*/}
-        {/*<div className="flex items-center gap-2">*/}
-        {/*  <RoleSwitcher />*/}
-        {/*</div>*/}
       </div>
     </div>
   );

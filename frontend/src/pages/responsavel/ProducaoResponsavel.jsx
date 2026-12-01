@@ -1,5 +1,5 @@
 import React from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { OrderStatusBadge } from '../../components/common/Badge';
 import {
   Layers,
@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 
 export function ProducaoResponsavel() {
-  const { orders, advanceProductionStage, navigateTo, addToast } = useApp();
+  const { orders, advanceProductionStage, navigateTo } = useApp();
 
   const productionStages = [
     {
@@ -60,7 +60,7 @@ export function ProducaoResponsavel() {
     <div className="space-y-6">
       
       {/* Header */}
-      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-2xs">
+      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
@@ -92,7 +92,7 @@ export function ProducaoResponsavel() {
           return (
             <div
               key={stage.id}
-              className={`rounded-2xl border ${stage.color} p-4 bg-white shadow-2xs flex flex-col min-h-[480px]`}
+              className={`rounded-2xl border ${stage.color} p-4 bg-white shadow-sm flex flex-col min-h-[480px]`}
             >
               {/* Column Header */}
               <div className="border-b border-gray-100 pb-3 mb-3">
@@ -117,7 +117,7 @@ export function ProducaoResponsavel() {
                     return (
                       <div
                         key={order.id}
-                        className="bg-white rounded-xl border border-gray-200 p-3.5 shadow-2xs hover:shadow-sm transition space-y-2.5"
+                        className="bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm hover:shadow-sm transition space-y-2.5"
                       >
                         <div className="flex items-center justify-between">
                           <span className="font-mono font-bold text-xs text-gray-900">

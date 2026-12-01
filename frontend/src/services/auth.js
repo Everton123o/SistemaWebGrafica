@@ -116,7 +116,17 @@ export const authApi = {
 };
 
 export const clientApi = {
-  list: async () => (await apiRequest('/clients')).map(mapClient)
+  list: async () => (await apiRequest('/clients')).map(mapClient),
+  create: async (client) => mapClient(await apiRequest('/clients', {
+    method: 'POST',
+    body: {
+      name: client.name,
+      cpf_cnpj: client.document,
+      phone: client.phone,
+      email: client.email,
+      address: client.address
+    }
+  }))
 };
 
 export const userApi = {
@@ -154,5 +164,10 @@ export const orderApi = {
   create: async (order) => mapOrder(await apiRequest('/orders', { method: 'POST', body: {
     service_id: order.serviceId, specs: order.specs || {}, observations: order.observations || ''
   }, authenticated: true })),
+  submitCorrection: async (dbId, patch) => mapOrder(await apiRequest(`/orders/${dbId}/corrections`, {
+    method: 'POST',
+    body: patch,
+    authenticated: true
+  })),
   update: async (id, patch) => mapOrder(await apiRequest(`/orders/${id}`, { method: 'PATCH', body: patch, authenticated: true }))
 };

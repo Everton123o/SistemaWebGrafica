@@ -1,18 +1,16 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { Modal } from '../../components/common/Modal';
+import { formatCurrency } from '../../utils/brazilianFormats';
 import {
   Tag,
   Plus,
   Edit2,
   Sliders,
   Power,
-  Layers,
-  Sparkles,
   CheckCircle2,
   Trash2,
-  PlusCircle,
-  FileText
+  PlusCircle
 } from 'lucide-react';
 
 export function AdminServicos() {
@@ -27,6 +25,8 @@ export function AdminServicos() {
   const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
   const [isRequirementsModalOpen, setIsRequirementsModalOpen] = useState(false);
   const [selectedService, setSelectedService] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [modalError, setModalError] = useState('');
 
   // Service form state
   const [name, setName] = useState('');
@@ -36,6 +36,8 @@ export function AdminServicos() {
   const [unit, setUnit] = useState('500 unidades');
   const [deliveryDays, setDeliveryDays] = useState(2);
   const [image, setImage] = useState('');
+  const [popular, setPopular] = useState(false);
+  const [badge, setBadge] = useState('');
 
   // Requirements editor state
   const [currentRequirements, setCurrentRequirements] = useState({});
@@ -52,6 +54,9 @@ export function AdminServicos() {
     setUnit('500 unidades');
     setDeliveryDays(2);
     setImage('https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=600');
+    setPopular(false);
+    setBadge('');
+    setModalError('');
     setIsServiceModalOpen(true);
   };
 
@@ -64,46 +69,62 @@ export function AdminServicos() {
     setUnit(service.unit);
     setDeliveryDays(service.deliveryDays);
     setImage(service.image);
+    setPopular(Boolean(service.popular));
+    setBadge(service.badge || '');
+    setModalError('');
     setIsServiceModalOpen(true);
   };
 
-  const handleSaveService = (e) => {
+  const handleSaveService = async (e) => {
     e.preventDefault();
-    if (selectedService) {
-      updateService(selectedService.id, {
-        name,
-        category,
-        description,
-        priceFrom: Number(priceFrom),
-        unit,
-        deliveryDays: Number(deliveryDays),
-        image
-      });
-    } else {
-      addService({
-        name,
-        category,
-        description,
-        priceFrom: Number(priceFrom),
-        unit,
-        deliveryDays: Number(deliveryDays),
-        image,
-        requirements: {
-          quantidade: {
-            label: 'Quantidade',
-            type: 'select',
-            options: ['100', '250', '500', '1000'],
-            default: '500'
-          },
-          uploadArte: {
-            label: 'Arquivo de Arte',
-            type: 'file',
-            required: true
+    if (isSaving) return;
+    setModalError('');
+    setIsSaving(true);
+    try {
+      if (selectedService) {
+        await updateService(selectedService.id, {
+          name,
+          category,
+          description,
+          priceFrom: Number(priceFrom),
+          unit,
+          deliveryDays: Number(deliveryDays),
+          image,
+          popular,
+          badge: badge.trim() || null
+        });
+      } else {
+        await addService({
+          name,
+          category,
+          description,
+          priceFrom: Number(priceFrom),
+          unit,
+          deliveryDays: Number(deliveryDays),
+          image,
+          popular,
+          badge: badge.trim() || null,
+          requirements: {
+            quantidade: {
+              label: 'Quantidade',
+              type: 'select',
+              options: ['100', '250', '500', '1000'],
+              default: '500'
+            },
+            uploadArte: {
+              label: 'Arquivo de Arte',
+              type: 'file',
+              required: true
+            }
           }
-        }
-      });
+        });
+      }
+      setIsServiceModalOpen(false);
+    } catch (error) {
+      setModalError(error.message || 'Erro ao salvar serviço.');
+    } finally {
+      setIsSaving(false);
     }
-    setIsServiceModalOpen(false);
   };
 
   // Requirements Modal
@@ -113,6 +134,7 @@ export function AdminServicos() {
     setNewReqKey('');
     setNewReqLabel('');
     setNewReqOptions('');
+    setModalError('');
     setIsRequirementsModalOpen(true);
   };
 
@@ -159,18 +181,24 @@ export function AdminServicos() {
     setNewReqOptions('');
   };
 
-  const handleSaveRequirements = () => {
-    if (selectedService) {
-      updateServiceRequirements(selectedService.id, currentRequirements);
+  const handleSaveRequirements = async () => {
+    if (!selectedService || isSaving) return;
+    setModalError('');
+    setIsSaving(true);
+    try {
+      await updateServiceRequirements(selectedService.id, currentRequirements);
+      setIsRequirementsModalOpen(false);
+    } catch (error) {
+      setModalError(error.message || 'Erro ao salvar requisitos.');
+    } finally {
+      setIsSaving(false);
     }
-    setIsRequirementsModalOpen(false);
   };
 
   return (
     <div className="space-y-6">
-      
       {/* Header */}
-      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-2xs">
+      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
@@ -183,8 +211,9 @@ export function AdminServicos() {
           </div>
 
           <button
+            type="button"
             onClick={handleOpenCreateService}
-            className="px-4 py-2.5 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-bold text-xs transition shadow-xs flex items-center gap-1.5 self-start md:self-auto"
+            className="px-4 py-2.5 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5 self-start md:self-auto"
           >
             <Plus className="w-4 h-4" />
             <span>Novo Serviço</span>
@@ -201,7 +230,7 @@ export function AdminServicos() {
           return (
             <div
               key={service.id}
-              className={`bg-white rounded-2xl border p-5 shadow-2xs transition flex flex-col justify-between ${
+              className={`bg-white rounded-2xl border p-5 shadow-sm transition flex flex-col justify-between ${
                 isInactive ? 'opacity-60 border-gray-200 bg-gray-50' : 'border-gray-200/90 hover:shadow-sm'
               }`}
             >
@@ -228,7 +257,7 @@ export function AdminServicos() {
                 <div className="mt-3 flex items-center justify-between text-xs py-2 border-y border-gray-100">
                   <span className="text-gray-500">A partir de:</span>
                   <span className="font-bold text-emerald-700">
-                    R$ {service.priceFrom?.toFixed(2).replace('.', ',')} / {service.unit}
+                    {formatCurrency(service.priceFrom)} / {service.unit}
                   </span>
                 </div>
 
@@ -247,6 +276,7 @@ export function AdminServicos() {
               {/* Action Buttons */}
               <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
                 <button
+                  type="button"
                   onClick={() => handleOpenRequirements(service)}
                   className="px-3 py-1.5 rounded-xl bg-brand-navy/10 hover:bg-brand-navy hover:text-white text-brand-navy font-bold text-xs transition flex items-center gap-1.5"
                   title="Configurar requisitos do formulário"
@@ -257,6 +287,7 @@ export function AdminServicos() {
 
                 <div className="flex items-center gap-1">
                   <button
+                    type="button"
                     onClick={() => handleOpenEditService(service)}
                     className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition"
                     title="Editar informações do serviço"
@@ -264,7 +295,8 @@ export function AdminServicos() {
                     <Edit2 className="w-3.5 h-3.5" />
                   </button>
                   <button
-                    onClick={() => toggleServiceStatus(service.id)}
+                    type="button"
+                    onClick={() => toggleServiceStatus(service.id).catch(() => {})}
                     className={`p-1.5 rounded-lg transition ${
                       isInactive
                         ? 'text-emerald-600 hover:bg-emerald-50'
@@ -276,15 +308,12 @@ export function AdminServicos() {
                   </button>
                 </div>
               </div>
-
             </div>
           );
         })}
       </div>
 
-      {/* ============================================================ */}
       {/* MODAL 1: EDIT/CREATE SERVICE DETAILS */}
-      {/* ============================================================ */}
       <Modal
         isOpen={isServiceModalOpen}
         onClose={() => setIsServiceModalOpen(false)}
@@ -396,6 +425,40 @@ export function AdminServicos() {
             />
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+            <div>
+              <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">
+                Selo de Destaque (opcional)
+              </label>
+              <input
+                type="text"
+                value={badge}
+                onChange={(e) => setBadge(e.target.value)}
+                placeholder="Ex: Mais Vendido, 24h"
+                maxLength={80}
+                className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 pt-4 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={popular}
+                onChange={(e) => setPopular(e.target.checked)}
+                className="rounded text-brand-navy focus:ring-brand-cyan"
+              />
+              <span className="font-semibold text-gray-800">
+                Destacar em Mais Vendidos na página inicial
+              </span>
+            </label>
+          </div>
+
+          {modalError && (
+            <p role="alert" className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+              {modalError}
+            </p>
+          )}
+
           <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
             <button
               type="button"
@@ -406,17 +469,16 @@ export function AdminServicos() {
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark text-white text-xs font-bold shadow-sm"
+              disabled={isSaving}
+              className="px-5 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark disabled:opacity-60 text-white text-xs font-bold shadow-sm"
             >
-              Salvar Serviço
+              {isSaving ? 'Salvando...' : 'Salvar Serviço'}
             </button>
           </div>
         </form>
       </Modal>
 
-      {/* ============================================================ */}
-      {/* MODAL 2: CRITICAL FEATURE - DEFINIR REQUISITOS DO SERVIÇO */}
-      {/* ============================================================ */}
+      {/* MODAL 2: DEFINIR REQUISITOS DO SERVIÇO */}
       <Modal
         isOpen={isRequirementsModalOpen}
         onClose={() => setIsRequirementsModalOpen(false)}
@@ -424,9 +486,8 @@ export function AdminServicos() {
         maxWidth="max-w-3xl"
       >
         <div className="space-y-5 text-xs">
-          
           <div className="bg-blue-50 text-blue-900 p-3.5 rounded-xl border border-blue-200">
-            <p className="font-bold">Regra de Requisitos Dinâmicos (.harness):</p>
+            <p className="font-bold">Regra de Requisitos Dinâmicos:</p>
             <p className="text-[11px] text-blue-800 mt-0.5">
               Os campos habilitados abaixo definirão exatamente quais opções o cliente precisará preencher ao solicitar este serviço (ex: Banner exige largura/altura/lona; Cartão exige papel/cantos; etc.).
             </p>
@@ -441,7 +502,7 @@ export function AdminServicos() {
             {Object.entries(currentRequirements).map(([key, config]) => (
               <div
                 key={key}
-                className="p-3 bg-white rounded-xl border border-gray-200 flex items-center justify-between gap-4 shadow-2xs"
+                className="p-3 bg-white rounded-xl border border-gray-200 flex items-center justify-between gap-4 shadow-sm"
               >
                 <div className="flex items-center gap-3">
                   <input
@@ -466,6 +527,7 @@ export function AdminServicos() {
                   </span>
 
                   <button
+                    type="button"
                     onClick={() => handleRemoveRequirement(key)}
                     className="p-1 text-gray-400 hover:text-rose-600 transition"
                     title="Remover requisito"
@@ -530,26 +592,33 @@ export function AdminServicos() {
             </button>
           </form>
 
+          {modalError && (
+            <p role="alert" className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+              {modalError}
+            </p>
+          )}
+
           {/* Modal Actions */}
           <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
             <button
+              type="button"
               onClick={() => setIsRequirementsModalOpen(false)}
               className="px-4 py-2 rounded-xl border border-gray-200 font-bold text-gray-700 hover:bg-gray-50"
             >
               Cancelar
             </button>
             <button
+              type="button"
+              disabled={isSaving}
               onClick={handleSaveRequirements}
-              className="px-5 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-bold shadow-sm flex items-center gap-1.5"
+              className="px-5 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark disabled:opacity-60 text-white font-bold shadow-sm flex items-center gap-1.5"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>Salvar Configuração de Requisitos</span>
+              <span>{isSaving ? 'Salvando...' : 'Salvar Configuração de Requisitos'}</span>
             </button>
           </div>
-
         </div>
       </Modal>
-
     </div>
   );
 }

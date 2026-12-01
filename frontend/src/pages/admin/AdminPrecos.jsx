@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
-import { DollarSign, Sliders, Save, CheckCircle2, Percent, Layers, ShieldCheck } from 'lucide-react';
+import { useApp } from '../../context/useApp';
+import { DollarSign, Sliders, Save, Percent, Layers, ShieldCheck } from 'lucide-react';
 
 export function AdminPrecos() {
   const { settings, updateSettings } = useApp();
@@ -28,7 +28,7 @@ export function AdminPrecos() {
     <div className="max-w-4xl mx-auto space-y-6">
       
       {/* Header */}
-      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-2xs">
+      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
@@ -51,7 +51,7 @@ export function AdminPrecos() {
       <form onSubmit={handleSave} className="space-y-6">
         
         {/* Card 1: Margem de Lucro Geral */}
-        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs space-y-4">
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4">
           <h2 className="text-xs font-bold text-gray-800 uppercase tracking-wider flex items-center gap-2">
             <Sliders className="w-4 h-4 text-brand-navy" />
             <span>1. Margem de Lucro Padrão da Operação Gráfica</span>
@@ -80,7 +80,7 @@ export function AdminPrecos() {
         </div>
 
         {/* Card 2: Custos de Insumos Base */}
-        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs space-y-4">
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4">
           <h2 className="text-xs font-bold text-gray-800 uppercase tracking-wider flex items-center gap-2">
             <Layers className="w-4 h-4 text-brand-cyan" />
             <span>2. Tabela Base de Insumos & Matéria-Prima</span>
@@ -158,7 +158,7 @@ export function AdminPrecos() {
         </div>
 
         {/* Card 3: Políticas Comerciais */}
-        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs space-y-3 text-xs">
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-3 text-xs">
           <h2 className="font-bold text-gray-800 uppercase tracking-wider flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
             <span>3. Políticas de Pré-Impressão & Checagem</span>

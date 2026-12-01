@@ -72,3 +72,16 @@ export const isValidPhone = (value) => {
   const length = onlyDigits(value).length;
   return length === 10 || length === 11;
 };
+
+export const formatCurrency = (value) => {
+  const numeric = Number(value);
+  const safeValue = Number.isFinite(numeric) ? numeric : 0;
+  return safeValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+};
+
+export const formatDate = (value, { withTime = false } = {}) => {
+  if (!value) return '-';
+  const parsed = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '-';
+  return withTime ? parsed.toLocaleString('pt-BR') : parsed.toLocaleDateString('pt-BR');
+};

@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { ProductCard } from '../../components/store/ProductCard';
-import { Filter, Search, Tag, ArrowUpDown, Sparkles } from 'lucide-react';
+import { Search, ArrowUpDown, Sparkles } from 'lucide-react';
 
 export function Catalogo() {
-  const { services } = useApp();
+  const { services, catalogCategory: selectedCategory, setCatalogCategory: setSelectedCategory } = useApp();
   const activeServices = services.filter(service => !service.inactive);
-  const [selectedCategory, setSelectedCategory] = useState('TODOS');
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState('destaque');
 
@@ -27,7 +26,7 @@ export function Catalogo() {
   return (
     <div className="space-y-6">
       {/* Catalog Header */}
-      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-2xs">
+      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
@@ -63,7 +62,7 @@ export function Catalogo() {
                 onClick={() => setSelectedCategory(cat)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
                   selectedCategory === cat
-                    ? 'bg-brand-navy text-white shadow-xs'
+                    ? 'bg-brand-navy text-white shadow-sm'
                     : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
                 }`}
               >

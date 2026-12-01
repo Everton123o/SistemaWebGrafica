@@ -1,6 +1,6 @@
 import React from 'react';
-import { useApp } from '../../context/AppContext';
-import { OrderStatusBadge } from '../../components/common/Badge';
+import { useApp } from '../../context/useApp';
+import { formatCurrency } from '../../utils/brazilianFormats';
 import {
   Wrench,
   Clock,
@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Layers,
   ArrowRight,
-  TrendingUp,
   FileCheck,
   Package
 } from 'lucide-react';
@@ -55,7 +54,7 @@ export function DashboardResponsavel() {
         {/* Em Análise */}
         <div
           onClick={() => navigateTo('resp-pedidos', { filter: 'EM_ANALISE' })}
-          className="bg-white rounded-2xl border border-gray-200 p-4 shadow-2xs hover:border-amber-400 cursor-pointer transition transform hover:-translate-y-1"
+          className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm hover:border-amber-400 cursor-pointer transition transform hover:-translate-y-1"
         >
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase text-gray-400 tracking-wider">Aguardando Análise</span>
@@ -72,7 +71,7 @@ export function DashboardResponsavel() {
         {/* Aguardando Correção */}
         <div
           onClick={() => navigateTo('resp-pedidos', { filter: 'AGUARDANDO_CORRECAO' })}
-          className="bg-white rounded-2xl border border-rose-200 p-4 shadow-2xs hover:border-rose-400 cursor-pointer transition transform hover:-translate-y-1 ring-1 ring-rose-50"
+          className="bg-white rounded-2xl border border-rose-200 p-4 shadow-sm hover:border-rose-400 cursor-pointer transition transform hover:-translate-y-1 ring-1 ring-rose-50"
         >
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase text-rose-500 tracking-wider">Aguardando Cliente</span>
@@ -89,7 +88,7 @@ export function DashboardResponsavel() {
         {/* Aprovados */}
         <div
           onClick={() => navigateTo('resp-pedidos', { filter: 'APROVADO' })}
-          className="bg-white rounded-2xl border border-gray-200 p-4 shadow-2xs hover:border-emerald-400 cursor-pointer transition transform hover:-translate-y-1"
+          className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm hover:border-emerald-400 cursor-pointer transition transform hover:-translate-y-1"
         >
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase text-gray-400 tracking-wider">Artes Aprovadas</span>
@@ -106,7 +105,7 @@ export function DashboardResponsavel() {
         {/* Em Produção */}
         <div
           onClick={() => navigateTo('resp-producao')}
-          className="bg-white rounded-2xl border border-gray-200 p-4 shadow-2xs hover:border-blue-400 cursor-pointer transition transform hover:-translate-y-1"
+          className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm hover:border-blue-400 cursor-pointer transition transform hover:-translate-y-1"
         >
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase text-gray-400 tracking-wider">Em Produção</span>
@@ -123,7 +122,7 @@ export function DashboardResponsavel() {
         {/* Finalizados */}
         <div
           onClick={() => navigateTo('resp-pedidos', { filter: 'FINALIZADO' })}
-          className="bg-white rounded-2xl border border-gray-200 p-4 shadow-2xs hover:border-purple-400 cursor-pointer transition transform hover:-translate-y-1"
+          className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm hover:border-purple-400 cursor-pointer transition transform hover:-translate-y-1"
         >
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase text-gray-400 tracking-wider">Finalizados</span>
@@ -143,7 +142,7 @@ export function DashboardResponsavel() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
         {/* Left: Fila de Análise Prioritária */}
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs space-y-4">
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-gray-100 pb-3">
             <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wider flex items-center gap-2">
               <FileCheck className="w-4 h-4 text-amber-500" />
@@ -172,13 +171,13 @@ export function DashboardResponsavel() {
                       Cliente: <strong>{order.clientName}</strong> ({order.clientCompany})
                     </p>
                     <span className="text-[11px] text-amber-700 font-semibold block mt-0.5">
-                      Arquivo: {order.artVersions[order.artVersions.length - 1]?.filename}
+                      Arquivo: {order.artVersions?.[order.artVersions.length - 1]?.filename || 'Sem arquivo anexado'}
                     </span>
                   </div>
 
                   <button
                     onClick={() => navigateTo('resp-analise', { orderId: order.id })}
-                    className="px-4 py-2 bg-brand-navy hover:bg-brand-dark text-white rounded-xl text-xs font-bold whitespace-nowrap shadow-xs transition"
+                    className="px-4 py-2 bg-brand-navy hover:bg-brand-dark text-white rounded-xl text-xs font-bold whitespace-nowrap shadow-sm transition"
                   >
                     Analisar Arte
                   </button>
@@ -193,7 +192,7 @@ export function DashboardResponsavel() {
         </div>
 
         {/* Right: Prontos para Produção (Necessitam do botão "Liberar para Produção") */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs space-y-4">
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-gray-100 pb-3">
             <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wider flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
@@ -219,13 +218,13 @@ export function DashboardResponsavel() {
                       {order.serviceName}
                     </p>
                     <p className="text-[11px] text-gray-500">
-                      {order.clientName} • R$ {order.totalValue?.toFixed(2)}
+                      {order.clientName} • {formatCurrency(order.totalValue)}
                     </p>
                   </div>
 
                   <button
                     onClick={() => navigateTo('resp-analise', { orderId: order.id })}
-                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold whitespace-nowrap shadow-xs transition"
+                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold whitespace-nowrap shadow-sm transition"
                   >
                     Liberar
                   </button>

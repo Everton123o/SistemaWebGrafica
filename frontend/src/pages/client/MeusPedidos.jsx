@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { OrderStatusBadge } from '../../components/common/Badge';
-import { Package, Clock, AlertTriangle, ArrowRight, CheckCircle2, Search, Filter } from 'lucide-react';
+import { formatCurrency, formatDate } from '../../utils/brazilianFormats';
+import { Package, AlertTriangle, ArrowRight, Search } from 'lucide-react';
 
 export function MeusPedidos() {
   const { orders, navigateTo } = useApp();
   const [filterStatus, setFilterStatus] = useState('TODOS');
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Status Filter Tabs
   const statusTabs = [
     { id: 'TODOS', label: 'Todos os Pedidos' },
     { id: 'AGUARDANDO_CORRECAO', label: 'Aguardando Correção ⚠️', alert: true },
@@ -19,19 +19,18 @@ export function MeusPedidos() {
 
   const filteredOrders = orders.filter(order => {
     const matchesStatus = filterStatus === 'TODOS' || order.status === filterStatus;
-    const matchesSearch = order.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          order.serviceName.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch =
+      String(order.id).toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(order.serviceName || '').toLowerCase().includes(searchTerm.toLowerCase());
     return matchesStatus && matchesSearch;
   });
 
-  // Count pending corrections
   const correctionCount = orders.filter(o => o.status === 'AGUARDANDO_CORRECAO').length;
 
   return (
     <div className="space-y-6">
-      
       {/* Top Banner & Header */}
-      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-2xs">
+      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
@@ -43,8 +42,8 @@ export function MeusPedidos() {
             </p>
           </div>
 
-          {/* Quick New Order Button */}
           <button
+            type="button"
             onClick={() => navigateTo('catalogo')}
             className="px-5 py-2.5 rounded-xl bg-[#ffdd00] hover:bg-[#ffe633] text-gray-950 font-bold text-xs transition shadow-sm self-start md:self-auto"
           >
@@ -52,7 +51,7 @@ export function MeusPedidos() {
           </button>
         </div>
 
-        {/* Urgent Warning if any order requires correction! */}
+        {/* Urgent Warning if any order requires correction */}
         {correctionCount > 0 && (
           <div className="mt-5 p-4 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between gap-3 text-rose-900">
             <div className="flex items-center gap-2.5 text-xs font-semibold">
@@ -65,6 +64,7 @@ export function MeusPedidos() {
               </div>
             </div>
             <button
+              type="button"
               onClick={() => setFilterStatus('AGUARDANDO_CORRECAO')}
               className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs whitespace-nowrap transition"
             >
@@ -78,11 +78,12 @@ export function MeusPedidos() {
           <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
             {statusTabs.map(tab => (
               <button
+                type="button"
                 key={tab.id}
                 onClick={() => setFilterStatus(tab.id)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
                   filterStatus === tab.id
-                    ? tab.alert ? 'bg-rose-600 text-white shadow-xs' : 'bg-brand-navy text-white shadow-xs'
+                    ? tab.alert ? 'bg-rose-600 text-white shadow-sm' : 'bg-brand-navy text-white shadow-sm'
                     : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
                 }`}
               >
@@ -102,7 +103,6 @@ export function MeusPedidos() {
             <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-2" />
           </div>
         </div>
-
       </div>
 
       {/* Orders List / Cards */}
@@ -110,18 +110,19 @@ export function MeusPedidos() {
         {filteredOrders.length > 0 ? (
           filteredOrders.map(order => {
             const hasCorrection = order.status === 'AGUARDANDO_CORRECAO';
+            const artVersions = order.artVersions || [];
+            const lastRejectionReason = artVersions[artVersions.length - 1]?.rejectionReason;
 
             return (
               <div
                 key={order.id}
-                className={`bg-white rounded-2xl border p-5 shadow-2xs hover:shadow-md transition-all ${
+                className={`bg-white rounded-2xl border p-5 shadow-sm hover:shadow-md transition-all ${
                   hasCorrection
                     ? 'border-rose-300 ring-2 ring-rose-100'
                     : 'border-gray-200/90'
                 }`}
               >
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                  
                   {/* Left: Info */}
                   <div className="space-y-2">
                     <div className="flex items-center gap-3 flex-wrap">
@@ -130,7 +131,7 @@ export function MeusPedidos() {
                       </span>
                       <OrderStatusBadge status={order.status} />
                       <span className="text-xs text-gray-400">
-                        Criado em: {new Date(order.createdAt).toLocaleDateString('pt-BR')}
+                        Criado em: {formatDate(order.createdAt)}
                       </span>
                     </div>
 
@@ -147,10 +148,9 @@ export function MeusPedidos() {
                       ))}
                     </div>
 
-                    {/* Alert text if pending */}
-                    {hasCorrection && (
+                    {hasCorrection && lastRejectionReason && (
                       <div className="mt-2 text-xs text-rose-700 bg-rose-50 p-2.5 rounded-xl border border-rose-200">
-                        <strong>Motivo da Correção:</strong> {order.artVersions[order.artVersions.length - 1]?.rejectionReason}
+                        <strong>Motivo da Correção:</strong> {lastRejectionReason}
                       </div>
                     )}
                   </div>
@@ -162,13 +162,14 @@ export function MeusPedidos() {
                         Valor Total
                       </span>
                       <span className="text-lg font-black text-brand-navy">
-                        R$ {order.totalValue?.toFixed(2).replace('.', ',')}
+                        {formatCurrency(order.totalValue)}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2">
                       {hasCorrection ? (
                         <button
+                          type="button"
                           onClick={() => navigateTo('detalhes-pedido-cliente', { orderId: order.id })}
                           className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5 animate-pulse"
                         >
@@ -177,8 +178,9 @@ export function MeusPedidos() {
                         </button>
                       ) : (
                         <button
+                          type="button"
                           onClick={() => navigateTo('detalhes-pedido-cliente', { orderId: order.id })}
-                          className="px-4 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-bold text-xs transition shadow-2xs flex items-center gap-1.5"
+                          className="px-4 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5"
                         >
                           <span>Ver Detalhes</span>
                           <ArrowRight className="w-3.5 h-3.5" />
@@ -186,7 +188,6 @@ export function MeusPedidos() {
                       )}
                     </div>
                   </div>
-
                 </div>
               </div>
             );
@@ -201,7 +202,6 @@ export function MeusPedidos() {
           </div>
         )}
       </div>
-
     </div>
   );
 }

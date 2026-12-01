@@ -1,7 +1,16 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { Modal } from '../../components/common/Modal';
 import { OrderStatusBadge } from '../../components/common/Badge';
+import {
+  maskCPF,
+  maskCNPJ,
+  maskPhone,
+  isValidCPF,
+  isValidCNPJ,
+  formatCurrency,
+  formatDate
+} from '../../utils/brazilianFormats';
 import {
   Users,
   Search,
@@ -11,9 +20,7 @@ import {
   Phone,
   Mail,
   MapPin,
-  History,
-  Package,
-  Calendar
+  History
 } from 'lucide-react';
 
 export function AdminClientes() {
@@ -31,12 +38,14 @@ export function AdminClientes() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [formError, setFormError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   const filtered = clients.filter(c =>
-    c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    c.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    c.document.includes(searchTerm) ||
-    c.email.toLowerCase().includes(searchTerm.toLowerCase())
+    String(c.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    String(c.company || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    String(c.document || '').includes(searchTerm) ||
+    String(c.email || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const handleOpenCreate = () => {
@@ -48,6 +57,7 @@ export function AdminClientes() {
     setEmail('');
     setPhone('');
     setAddress('Delmiro Gouveia - AL');
+    setFormError('');
     setIsModalOpen(true);
   };
 
@@ -60,6 +70,7 @@ export function AdminClientes() {
     setEmail(client.email);
     setPhone(client.phone || '');
     setAddress(client.address || '');
+    setFormError('');
     setIsModalOpen(true);
   };
 
@@ -68,8 +79,26 @@ export function AdminClientes() {
     setIsHistoryModalOpen(true);
   };
 
-  const handleSaveClient = (e) => {
+  const handleDocumentChange = (value) => {
+    setDocument(documentType === 'CPF' ? maskCPF(value) : maskCNPJ(value));
+  };
+
+  const handleDocumentTypeChange = (nextType) => {
+    setDocumentType(nextType);
+    setDocument(nextType === 'CPF' ? maskCPF(document) : maskCNPJ(document));
+  };
+
+  const handleSaveClient = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
+    setFormError('');
+
+    const validDoc = documentType === 'CPF' ? isValidCPF(document) : isValidCNPJ(document);
+    if (!validDoc) {
+      setFormError(`${documentType} inválido. Confira os dígitos informados.`);
+      return;
+    }
+
     if (selectedClient) {
       updateClient(selectedClient.id, {
         name,
@@ -80,32 +109,35 @@ export function AdminClientes() {
         phone,
         address
       });
-    } else {
-      addClient({
-        name,
-        company,
-        document,
-        documentType,
-        email,
-        phone,
-        address,
-        city: 'Delmiro Gouveia',
-        state: 'AL'
-      });
+      setIsModalOpen(false);
+      return;
     }
-    setIsModalOpen(false);
+
+    setIsSaving(true);
+    try {
+      await addClient({
+        name: name.trim(),
+        document,
+        email: email.trim(),
+        phone: phone.trim(),
+        address: address.trim()
+      });
+      setIsModalOpen(false);
+    } catch (error) {
+      setFormError(error.message || 'Não foi possível cadastrar o cliente.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  // Find client orders for history modal
   const clientOrders = selectedClient
     ? orders.filter(o => o.clientEmail === selectedClient.email || o.clientName === selectedClient.name)
     : [];
 
   return (
     <div className="space-y-6">
-      
       {/* Header */}
-      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-2xs">
+      <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
@@ -118,8 +150,9 @@ export function AdminClientes() {
           </div>
 
           <button
+            type="button"
             onClick={handleOpenCreate}
-            className="px-4 py-2.5 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-bold text-xs transition shadow-xs flex items-center gap-1.5 self-start md:self-auto"
+            className="px-4 py-2.5 rounded-xl bg-brand-navy hover:bg-brand-dark text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5 self-start md:self-auto"
           >
             <UserPlus className="w-4 h-4" />
             <span>Cadastrar Cliente</span>
@@ -152,7 +185,7 @@ export function AdminClientes() {
         {filtered.map((client) => (
           <div
             key={client.id}
-            className="bg-white rounded-2xl border border-gray-200 p-5 shadow-2xs hover:shadow-sm transition space-y-3 flex flex-col justify-between"
+            className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-sm transition space-y-3 flex flex-col justify-between"
           >
             <div>
               <div className="flex items-start justify-between gap-2">
@@ -190,6 +223,7 @@ export function AdminClientes() {
 
             <div className="pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
               <button
+                type="button"
                 onClick={() => handleOpenHistory(client)}
                 className="text-xs font-bold text-brand-navy hover:text-brand-cyan flex items-center gap-1 transition"
               >
@@ -198,6 +232,7 @@ export function AdminClientes() {
               </button>
 
               <button
+                type="button"
                 onClick={() => handleOpenEdit(client)}
                 className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition"
                 title="Editar cadastro"
@@ -250,7 +285,7 @@ export function AdminClientes() {
               </label>
               <select
                 value={documentType}
-                onChange={(e) => setDocumentType(e.target.value)}
+                onChange={(e) => handleDocumentTypeChange(e.target.value)}
                 className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
               >
                 <option value="CNPJ">CNPJ</option>
@@ -264,9 +299,10 @@ export function AdminClientes() {
               </label>
               <input
                 type="text"
+                inputMode="numeric"
                 value={document}
-                onChange={(e) => setDocument(e.target.value)}
-                placeholder="00.000.000/0000-00"
+                onChange={(e) => handleDocumentChange(e.target.value)}
+                placeholder={documentType === 'CPF' ? '000.000.000-00' : '00.000.000/0000-00'}
                 className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
                 required
               />
@@ -293,8 +329,10 @@ export function AdminClientes() {
               </label>
               <input
                 type="text"
+                inputMode="numeric"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => setPhone(maskPhone(e.target.value))}
+                placeholder="(82) 99999-9999"
                 className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
                 required
               />
@@ -310,8 +348,15 @@ export function AdminClientes() {
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+              required
             />
           </div>
+
+          {formError && (
+            <p role="alert" className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+              {formError}
+            </p>
+          )}
 
           <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
             <button
@@ -323,9 +368,10 @@ export function AdminClientes() {
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark text-white text-xs font-bold shadow-sm"
+              disabled={isSaving}
+              className="px-5 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark disabled:opacity-60 text-white text-xs font-bold shadow-sm"
             >
-              Salvar Cliente
+              {isSaving ? 'Salvando...' : 'Salvar Cliente'}
             </button>
           </div>
         </form>
@@ -354,12 +400,12 @@ export function AdminClientes() {
                     </div>
                     <p className="font-semibold text-gray-800 mt-0.5">{o.serviceName}</p>
                     <span className="text-[10px] text-gray-400">
-                      Data: {new Date(o.createdAt).toLocaleDateString('pt-BR')}
+                      Data: {formatDate(o.createdAt)}
                     </span>
                   </div>
 
                   <span className="font-bold text-brand-navy">
-                    R$ {o.totalValue?.toFixed(2)}
+                    {formatCurrency(o.totalValue)}
                   </span>
                 </div>
               ))}
@@ -372,6 +418,7 @@ export function AdminClientes() {
 
           <div className="flex justify-end pt-2 border-t border-gray-100">
             <button
+              type="button"
               onClick={() => setIsHistoryModalOpen(false)}
               className="px-4 py-2 rounded-xl bg-gray-100 text-gray-700 font-bold"
             >
@@ -380,7 +427,6 @@ export function AdminClientes() {
           </div>
         </div>
       </Modal>
-
     </div>
   );
 }

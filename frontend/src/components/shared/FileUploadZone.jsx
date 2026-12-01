@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { UploadCloud, File, CheckCircle2, Trash2, RefreshCw, AlertCircle, FileText, Image as ImageIcon } from 'lucide-react';
+import { UploadCloud, CheckCircle2, Trash2, RefreshCw, FileText, Image as ImageIcon } from 'lucide-react';
 
 export function FileUploadZone({ onFileSelect, selectedFile, onRemoveFile, label = 'Envio da Arte Gráfica' }) {
   const [isDragging, setIsDragging] = useState(false);

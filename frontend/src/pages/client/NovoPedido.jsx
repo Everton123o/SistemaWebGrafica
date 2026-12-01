@@ -1,74 +1,87 @@
-import React, { useState, useEffect } from 'react';
-import { useApp } from '../../context/AppContext';
+import React, { useMemo, useState } from 'react';
+import { useApp } from '../../context/useApp';
 import { FileUploadZone } from '../../components/shared/FileUploadZone';
+import { formatCurrency } from '../../utils/brazilianFormats';
 import {
   ArrowLeft,
   CheckCircle2,
   Clock,
   ShieldCheck,
-  AlertCircle,
   Sparkles,
-  Info,
-  DollarSign
+  ShoppingCart
 } from 'lucide-react';
 
 export function NovoPedido() {
-  const { services, selectedServiceId, navigateTo, createOrder, addToast } = useApp();
+  const { services, selectedServiceId, currentUser, navigateTo, createOrder, addToCart, addToast } = useApp();
 
   const service = services.find(s => s.id === selectedServiceId) || services[0];
 
-  // Dynamic requirements state
-  const [formSpecs, setFormSpecs] = useState({});
+  const defaultSpecs = useMemo(() => {
+    if (!service?.requirements) return {};
+    const initial = {};
+    Object.entries(service.requirements).forEach(([key, config]) => {
+      if (config.type === 'select') {
+        initial[key] = config.default || config.options?.[0] || '';
+      } else if (config.type === 'number') {
+        initial[key] = config.default || 1;
+      }
+    });
+    return initial;
+  }, [service]);
+
+  const [specOverridesByService, setSpecOverridesByService] = useState({});
   const [uploadedFile, setUploadedFile] = useState(null);
   const [clientObservations, setClientObservations] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Client info (prefilled for convenience)
-  const [clientName, setClientName] = useState('Carlos Eduardo Santos');
-  const [clientCompany, setClientCompany] = useState('Hamburgueria Delmiro Gourmet');
-  const [clientEmail, setClientEmail] = useState('carlos@hamburgueriadelmiro.com.br');
-  const [clientPhone, setClientPhone] = useState('(82) 98845-1290');
+  const formSpecs = useMemo(
+    () => ({ ...defaultSpecs, ...(service ? specOverridesByService[service.id] : {}) }),
+    [defaultSpecs, specOverridesByService, service]
+  );
 
-  // Initialize specs from service requirements
-  useEffect(() => {
-    if (service && service.requirements) {
-      const initial = {};
-      Object.entries(service.requirements).forEach(([key, config]) => {
-        if (config.type === 'select') {
-          initial[key] = config.default || config.options[0];
-        } else if (config.type === 'number') {
-          initial[key] = config.default || 1;
-        }
-      });
-      setFormSpecs(initial);
-    }
-  }, [service]);
+  if (!service) {
+    return (
+      <div className="max-w-2xl mx-auto bg-white rounded-2xl border border-gray-200 p-8 text-center space-y-4">
+        <p className="text-sm font-bold text-gray-800">Nenhum serviço disponível no momento.</p>
+        <button
+          type="button"
+          onClick={() => navigateTo('catalogo')}
+          className="px-5 py-2.5 rounded-xl bg-brand-navy text-white text-xs font-bold"
+        >
+          Voltar para o catálogo
+        </button>
+      </div>
+    );
+  }
 
   const handleSpecChange = (key, value) => {
-    setFormSpecs(prev => ({ ...prev, [key]: value }));
+    setSpecOverridesByService(prev => ({
+      ...prev,
+      [service.id]: {
+        ...(prev[service.id] || {}),
+        [key]: value
+      }
+    }));
   };
 
   // Dynamic price calculation
   const calculateTotal = () => {
-    let base = service.priceFrom;
-    const qty = parseInt(formSpecs.quantidade) || 1;
+    let base = Number(service.priceFrom) || 0;
+    const qty = parseInt(formSpecs.quantidade, 10) || 1;
 
     if (service.category === 'Comunicação Visual' && formSpecs.largura && formSpecs.altura) {
-      // Area based
       const m2 = (Number(formSpecs.largura) / 100) * (Number(formSpecs.altura) / 100);
-      base = m2 * 45.00 * (parseInt(formSpecs.quantidade) || 1);
+      base = m2 * 45.00 * qty;
     } else if (service.category === 'Brindes & Copos') {
       base = qty * 2.80;
     } else if (qty > 1) {
-      // Scale pricing
       if (qty >= 1000) base = service.priceFrom * 1.6;
       else if (qty >= 500) base = service.priceFrom;
       else if (qty >= 250) base = service.priceFrom * 0.75;
       else base = service.priceFrom * 0.5;
     }
 
-    // Finishing surcharge
-    if (formSpecs.acabamento?.includes('Verniz Localizado')) {
+    if (String(formSpecs.acabamento || '').includes('Verniz Localizado')) {
       base += 35.00;
     }
     return Math.max(15, base);
@@ -76,41 +89,58 @@ export function NovoPedido() {
 
   const totalCalculated = calculateTotal();
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-    // Validate required artwork if configured
+  const validateArtwork = () => {
     if (service.requirements?.uploadArte?.required && !uploadedFile) {
-      addToast('Por favor, faça o upload do arquivo de arte gráfica antes de finalizar.', 'warning');
-      return;
+      addToast('Por favor, faça o upload do arquivo de arte gráfica antes de continuar.', 'warning');
+      return false;
     }
+    return true;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (isSubmitting || !validateArtwork()) return;
 
     setIsSubmitting(true);
-
-    setTimeout(() => {
-      createOrder({
-        clientName,
-        clientCompany,
-        clientEmail,
-        clientPhone,
+    try {
+      await createOrder({
         serviceId: service.id,
         serviceName: service.name,
         specs: formSpecs,
         totalValue: Number(totalCalculated.toFixed(2)),
         observations: clientObservations,
-        file: uploadedFile,
-        deadline: new Date(Date.now() + service.deliveryDays * 86400000).toISOString().split('T')[0]
+        file: uploadedFile
       });
+    } finally {
       setIsSubmitting(false);
-    }, 600);
+    }
+  };
+
+  const handleAddToCart = () => {
+    if (!validateArtwork()) return;
+    const specsSummary = Object.entries(formSpecs)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join(' • ');
+
+    addToCart({
+      serviceId: service.id,
+      name: service.name,
+      image: service.image,
+      price: Number(totalCalculated.toFixed(2)),
+      specs: formSpecs,
+      specsSummary: specsSummary || service.unit,
+      observations: clientObservations,
+      file: uploadedFile,
+      deliveryDays: service.deliveryDays
+    });
   };
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      
       {/* Top Back Button & Breadcrumb */}
       <div className="flex items-center justify-between">
         <button
+          type="button"
           onClick={() => navigateTo('catalogo')}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-600 hover:text-brand-navy transition"
         >
@@ -125,12 +155,10 @@ export function NovoPedido() {
 
       {/* Main Order Configuration Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        
         {/* Left Column: Form & Requirements */}
         <div className="lg:col-span-7 space-y-6">
-          
           {/* Service Header Info */}
-          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs">
+          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
             <div className="flex items-start gap-4">
               <img
                 src={service.image}
@@ -162,7 +190,7 @@ export function NovoPedido() {
           </div>
 
           {/* Dynamic Requirements Form */}
-          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs space-y-5">
+          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-5">
             <div className="border-b border-gray-100 pb-3">
               <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wider flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-brand-cyan" />
@@ -175,7 +203,7 @@ export function NovoPedido() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {Object.entries(service.requirements || {}).map(([key, config]) => {
-                if (key === 'uploadArte') return null; // handled separately below
+                if (key === 'uploadArte') return null;
 
                 if (config.type === 'select') {
                   return (
@@ -184,7 +212,7 @@ export function NovoPedido() {
                         {config.label}
                       </label>
                       <select
-                        value={formSpecs[key] || config.default}
+                        value={formSpecs[key] ?? config.default}
                         onChange={(e) => handleSpecChange(key, e.target.value)}
                         className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs font-semibold text-gray-900 focus:bg-white focus:outline-none focus:border-brand-navy transition"
                       >
@@ -208,7 +236,7 @@ export function NovoPedido() {
                         type="number"
                         min={config.min || 1}
                         max={config.max || 10000}
-                        value={formSpecs[key] || config.default}
+                        value={formSpecs[key] ?? config.default}
                         onChange={(e) => handleSpecChange(key, e.target.value)}
                         className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs font-semibold text-gray-900 focus:bg-white focus:outline-none focus:border-brand-navy transition"
                       />
@@ -236,7 +264,7 @@ export function NovoPedido() {
           </div>
 
           {/* Artwork Upload Section */}
-          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs">
+          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
             <FileUploadZone
               selectedFile={uploadedFile}
               onFileSelect={(file) => setUploadedFile(file)}
@@ -244,13 +272,10 @@ export function NovoPedido() {
               label="Envio de Arte Gráfica (PDF, CDR, AI, PSD, PNG)"
             />
           </div>
-
         </div>
 
         {/* Right Column: Order Summary & Customer Info */}
         <div className="lg:col-span-5 space-y-6">
-          
-          {/* Summary Box */}
           <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-md sticky top-24 space-y-5">
             <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900 border-b border-gray-100 pb-3">
               Resumo do Pedido & Orçamento
@@ -290,19 +315,21 @@ export function NovoPedido() {
                 Dados do Solicitante
               </span>
               <div className="space-y-1.5 text-xs text-gray-700 bg-gray-50 p-3 rounded-xl border border-gray-100">
-                <p><strong>{clientName}</strong> ({clientCompany})</p>
-                <p className="text-gray-500 text-[11px]">{clientEmail} • {clientPhone}</p>
+                <p><strong>{currentUser?.name || 'Cliente autenticado'}</strong></p>
+                <p className="text-gray-500 text-[11px]">
+                  {currentUser?.email || '-'} {currentUser?.phone ? `• ${currentUser.phone}` : ''}
+                </p>
               </div>
             </div>
 
             {/* Total Price Display */}
             <div className="pt-3 border-t border-gray-200">
               <span className="text-xs text-gray-400 block font-bold uppercase">
-                Total do Pedido
+                Total Estimado do Pedido
               </span>
               <div className="flex items-baseline justify-between mt-1">
                 <span className="text-2xl sm:text-3xl font-black text-brand-navy">
-                  R$ {totalCalculated.toFixed(2).replace('.', ',')}
+                  {formatCurrency(totalCalculated)}
                 </span>
                 <span className="text-xs text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                   PIX 5% OFF à vista
@@ -310,36 +337,47 @@ export function NovoPedido() {
               </div>
             </div>
 
-            {/* Submit Action */}
-            <button
-              onClick={handleSubmit}
-              disabled={isSubmitting}
-              className={`w-full py-3.5 px-4 rounded-xl font-black text-sm text-gray-950 transition-all shadow-md flex items-center justify-center gap-2 ${
-                isSubmitting
-                  ? 'bg-gray-300 cursor-not-allowed text-gray-600'
-                  : 'bg-[#ffdd00] hover:bg-[#ffe633] hover:scale-[1.02]'
-              }`}
-            >
-              {isSubmitting ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-gray-900 border-t-transparent rounded-full animate-spin"></div>
-                  <span>Enviando Pedido & Arte...</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-5 h-5" />
-                  <span>Finalizar Pedido & Enviar para Análise</span>
-                </>
-              )}
-            </button>
+            {/* Action Buttons */}
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={handleSubmit}
+                disabled={isSubmitting}
+                className={`w-full py-3.5 px-4 rounded-xl font-black text-sm text-gray-950 transition-all shadow-md flex items-center justify-center gap-2 ${
+                  isSubmitting
+                    ? 'bg-gray-300 cursor-not-allowed text-gray-600'
+                    : 'bg-[#ffdd00] hover:bg-[#ffe633] hover:scale-[1.02]'
+                }`}
+              >
+                {isSubmitting ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-gray-900 border-t-transparent rounded-full animate-spin"></div>
+                    <span>Enviando Pedido & Arte...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-5 h-5" />
+                    <span>Finalizar Pedido & Enviar para Análise</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                disabled={isSubmitting}
+                className="w-full py-2.5 px-4 rounded-xl border border-brand-navy text-brand-navy hover:bg-brand-navy/5 font-bold text-xs transition flex items-center justify-center gap-2"
+              >
+                <ShoppingCart className="w-4 h-4" />
+                <span>Adicionar ao Carrinho</span>
+              </button>
+            </div>
 
             <p className="text-[11px] text-gray-400 text-center leading-tight">
               Após o envio, a equipe de pré-impressão da PrintPro revisará seu arquivo. Você poderá acompanhar o status em tempo real.
             </p>
           </div>
-
         </div>
-
       </div>
     </div>
   );
