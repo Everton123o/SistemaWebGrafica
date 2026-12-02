@@ -100,12 +100,14 @@ E) Oxlint (oxlint ^1.81.0)
 F) Node.js Test Runner (`node --test`)
    - Para que serve: Execução de testes unitários nativos do Node.js sem
      instalar frameworks externos de teste.
-   - O que está sendo usado: `npm test` executa `node --test src/services/auth.test.js`,
+   - O que está sendo usado: `npm test` executa
+     `node --test src/services/auth.test.js src/utils/brazilianFormats.test.js`,
      validando login, restauração de sessão, tratamento de 401/rede, mapeamento
-     de papéis e limpeza de tokens.
+     de papéis, limpeza de tokens e formatações/validações brasileiras
+     (CPF, CNPJ, CEP, telefone, e-mail, moeda BRL e datas).
    - Por que `node --test` e não Jest?
      * Jest exige configuração extra (Babel/ESM) para rodar módulos ES modernos.
-       O runner nativo do Node 24 funciona direto com zero dependências extras.
+       O runner nativo do Node funciona direto com zero dependências extras.
        (Para testar componentes visuais no futuro, o próximo passo natural é
        Vitest + React Testing Library.)
 
@@ -113,7 +115,11 @@ G) Fetch API Nativa + AbortSignal (sem Axios)
    - Para que serve: Comunicação HTTP com a API FastAPI em src/services/auth.js.
    - O que está sendo usado: Função central `apiRequest` usando `fetch` nativo,
      `credentials: 'include'` (envio automático de cookies HttpOnly) e
-     `AbortSignal.timeout(15000)` (timeout de 15 segundos).
+     `AbortSignal.timeout(15000)` (timeout de 15 segundos) para chamadas JSON,
+     além de `artworkApi` com `FormData` (`multipart/form-data`) para upload e
+     `Blob` para download de arquivos de arte (timeout de 10 minutos, limite de
+     100 MB e extensões `.pdf`, `.cdr`, `.ai`, `.psd`, `.png`, `.jpg`,
+     `.jpeg`, `.tif`, `.tiff`).
    - Por que Fetch nativo e não Axios?
      * Navegadores modernos já possuem `fetch` e `AbortSignal.timeout` nativos,
        evitando dependência externa adicional para algo que uma função wrapper
@@ -147,43 +153,50 @@ responsabilidade dentro de `frontend/src/`:
    ├── App.jsx           -> Composição global (AppProvider + MainRouter + Layout)
    ├── index.css         -> Diretivas Tailwind e estilos globais
    ├── context/
-   │    └── AppContext.jsx -> Estado global da aplicação, sessão e ações de negócio
+   │    ├── AppContext.jsx -> Estado global da aplicação, sessão e ações de negócio
+   │    └── useApp.js      -> Hook de consumo seguro do AppContext
    ├── services/
-   │    ├── auth.js        -> Cliente HTTP, proteção CSRF e Mappers de DTOs da API
+   │    ├── auth.js        -> Cliente HTTP, proteção CSRF, APIs (auth, client,
+   │    │                     settings, user, service, order, artwork) e Mappers
    │    └── auth.test.js   -> Testes unitários da camada de serviço/autenticação
    ├── pages/            -> Telas completas divididas por perfil (auth, client,
    │                        responsavel, admin)
    ├── components/       -> Blocos reutilizáveis divididos por domínio:
-   │    ├── layout/        -> TopBar, Header, Navbar, Footer
-   │    ├── common/        -> Badge, Modal, Toast, RoleSwitcher
+   │    ├── layout/        -> GivTopBar, GivHeader, GivNavbar, GivFooter
+   │    ├── common/        -> Badge, Modal, Toast
    │    ├── shared/        -> FileUploadZone, OrderTimeline
-   │    ├── store/         -> HeroCarousel, ProductCard, ProductShowcase,
-   │    │                     PriceCalculatorWidget, CategoryMiniBanners, TrustSection
+   │    ├── store/         -> CategoryMiniBanners, HeroCarousel, ProductCard,
+   │    │                     ProductShowcase
    │    ├── auth/          -> AuthLayout
    │    └── admin/         -> RevenueChart
    ├── utils/
-   │    └── brazilianFormats.js -> Máscaras e validações (CPF, CNPJ, CEP, telefone,
-   │                               e-mail, moeda BRL, datas)
+   │    ├── brazilianFormats.js      -> Máscaras e validações (CPF, CNPJ, CEP,
+   │    │                               telefone, e-mail, moeda BRL, datas)
+   │    ├── brazilianFormats.test.js -> Testes unitários de formatação/validação
+   │    └── download.js              -> Helper `triggerBlobDownload` para baixar artes
    └── data/
         └── mockData.js  -> Massa de dados inicial/fallback (serviços, pedidos,
                             usuários, clientes, configurações)
 
 Fluxo de dados (Unidirecional):
   Página/Componente -> chama ação do AppContext -> AppContext atualiza estado
-  e/ou chama service (`authApi`, `orderApi`, etc.) -> `apiRequest` envia HTTP
-  com cookie + header CSRF para `/api/...` -> Proxy do Vite encaminha para
-  FastAPI (`127.0.0.1:8000`) -> Resposta é convertida pelo Mapper -> Estado do
-  React re-renderiza a UI.
+  e/ou chama service (`authApi`, `orderApi`, `artworkApi`, `settingsApi`, etc.) ->
+  `apiRequest` / `fetch` envia HTTP com cookie + header CSRF para `/api/...` ->
+  Proxy do Vite encaminha para FastAPI (`127.0.0.1:8000`) -> Resposta é convertida
+  pelo Mapper -> Estado do React re-renderiza a UI.
 
-Roteamento (Estado vs URL):
+Roteamento (Estado + Hash URL):
   - Atualmente, a navegação é controlada pelo estado `currentView` dentro do
-    `AppContext` e renderizada via `switch (currentView)` em `MainRouter`
-    (src/App.jsx), sem `react-router-dom`.
+    `AppContext` sincronizado com `window.location.hash` (via `getInitialView`,
+    `navigateTo` e listener `hashchange`) e renderizada via `switch (currentView)`
+    em `MainRouter` (src/App.jsx), sem `react-router-dom`.
   - Por que foi feito assim inicialmente: Simplicidade para prototipar um
     sistema multi-perfil rápido sem configurar rotas aninhadas ou histórico.
-  - Limitação conhecida: Recarregar a página (F5) volta para a view inicial do
-    perfil (`ROLE_HOME_VIEW`), e não há URLs compartilháveis por página (ex.:
-    `/pedidos/123`). Migrar para `react-router-dom` é um próximo passo direto.
+  - Limitação conhecida: Embora o hash (`#catalogo`, `#admin-dashboard`, etc.)
+    preserve a tela atual ao recarregar (F5) e permita navegar pelo histórico do
+    navegador, ainda não há URLs limpas com parâmetros (ex.: `/pedidos/123`),
+    pois detalhes como `selectedOrderId` permanecem apenas em estado de memória.
+    Migrar para `react-router-dom` é um próximo passo direto.
 
 
 --------------------------------------------------------------------------------
@@ -196,9 +209,14 @@ Roteamento (Estado vs URL):
      props por 5 níveis de componentes).
 
 2) Gateway / Service Layer (`src/services/auth.js`)
-   - Todo acesso HTTP passa por `apiRequest()`, que encapsula base URL,
-     headers padrão, credenciais (`credentials: 'include'`), CSRF, timeout e
-     normalização de erros. Os componentes nunca chamam `fetch` diretamente.
+   - Todo acesso HTTP passa por `apiRequest()` (ou pelos helpers de upload/download
+     em `artworkApi` que compartilham `buildHeaders`, `fetchWithNetworkError` e
+     `throwApiError`), encapsulando base URL, headers padrão, credenciais
+     (`credentials: 'include'`), CSRF, timeout e normalização de erros. Os
+     componentes nunca chamam `fetch` diretamente.
+   - Módulos expostos: `authApi`, `clientApi` (list, create, update),
+     `settingsApi` (get, save), `userApi`, `serviceApi`, `orderApi` (list,
+     quote, create, updateStatus, update) e `artworkApi` (upload, download).
 
 3) Adapter / Mapper Pattern (`mapUser`, `mapClient`, `mapAdminUser`, `mapService`,
    `mapOrder` em `src/services/auth.js`)
@@ -269,7 +287,8 @@ Roteamento (Estado vs URL):
 
 6) Higiene de Código e Testes:
    - Linter estático (`oxlint`) garantindo regras de hooks do React.
-   - Testes automatizados da camada crítica de autenticação (`auth.test.js`).
+   - Testes automatizados da camada crítica de autenticação (`auth.test.js`) e
+     dos utilitários de formatação/validação (`brazilianFormats.test.js`).
 
 
 --------------------------------------------------------------------------------
@@ -279,22 +298,25 @@ Para evoluir o frontend com maturidade de produção, considere os seguintes
 passos por ordem de prioridade:
 
   1) Roteamento real com URLs (`react-router-dom`)
-     - Permitir links diretos (deep linking), uso do botão Voltar/Avançar do
-       navegador e preservação da página atual ao atualizar com F5.
+     - Embora o roteamento atual por hash (`window.location.hash`) já preserve
+       a view ao atualizar com F5 e suporte Voltar/Avançar, migrar para
+       `react-router-dom` permitirá URLs limpas e deep linking com parâmetros
+       (ex.: `/pedidos/123`).
 
-  2) Eliminar dependência residual de `mockData.js` e `localStorage`
-     - Hoje o `AppContext.jsx` inicializa `orders`, `clients`, `users` e
-       `services` com dados de `mockData.js` caso a API ainda não tenha dados ou
-       esteja offline, além de persistir `services` e `settings` no
-       `localStorage`.
-     - Próximo passo: Garantir que todas as ações (como upload real de arquivos
-       de arte via multipart/form-data, aprovação/reprovação no painel do
-       responsável e configurações da gráfica) persistam 100% no backend.
+  2) Eliminar dependência residual de `mockData.js`
+     - Configurações (`settingsApi`), upload/download de artes (`artworkApi`),
+       edição de clientes (`clientApi.update`) e cotação de pedidos
+       (`orderApi.quote`) já estão integrados ao backend, sem persistência de
+       `services`/`settings` no `localStorage`.
+     - Hoje o `AppContext.jsx` ainda inicializa estados com `mockData.js` como
+       fallback quando o usuário não está autenticado ou quando a API falha.
+     - Próximo passo: Remover o fallback de dados fictícios nos fluxos
+       autenticados e exibir estados vazios/erro explícitos.
 
   3) Modularizar o `AppContext.jsx`
-     - Com ~678 linhas, o `AppContext` concentra autenticação, catálogo,
-       pedidos, carrinho, usuários, clientes e toasts. Dividir em contextos
-       menores (`AuthContext`, `OrderContext`, `ToastContext`) reduzirá
+     - Com ~853 linhas, o `AppContext` concentra autenticação, catálogo,
+       pedidos, carrinho, usuários, clientes, configurações e toasts. Dividir em
+       contextos menores (`AuthContext`, `OrderContext`, `ToastContext`) reduzirá
        re-renderizações desnecessárias e facilitará manutenção.
 
   4) Ampliar cobertura de testes e tipagem
