@@ -48,7 +48,7 @@ export function HeroCarousel() {
       title: 'Banners, Lonas e Wind Banners para Fachadas',
       subtitle: 'Comunicação visual de grande impacto para comércios e eventos em Delmiro Gouveia e região.',
       cta: 'Calcular Meu Banner',
-      targetCategory: 'Comunicação Visual',
+      targetCategory: 'Banners & Lonas',
       bgGradient: 'from-slate-900 via-gray-900 to-amber-950',
       tagline: 'Acabamento completo com bastão, cordão e ilhós reforçado',
       image: fotosImage
@@ -72,7 +72,8 @@ export function HeroCarousel() {
   };
 
   const handleSlideCta = (slide) => {
-    const match = activeServices.find(s => s.category === slide.targetCategory);
+    const match = activeServices.find(s => s.category === slide.targetCategory)
+      || (slide.targetCategory === 'Banners & Lonas' ? activeServices.find(s => s.category === 'Comunicação Visual') : null);
     if (match) {
       navigateTo('novo-pedido', { serviceId: match.id });
     } else if (slide.id === 1) {

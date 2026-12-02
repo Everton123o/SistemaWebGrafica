@@ -89,7 +89,7 @@ export function GivHeader() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <span className="text-xs text-gray-400 block">A partir de</span>
+                  <span className="text-xs text-gray-400 block">Tamanho P</span>
                   <span className="text-sm font-bold text-emerald-600">
                     R$ {service.priceFrom.toFixed(2).replace('.', ',')}
                   </span>

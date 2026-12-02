@@ -51,6 +51,7 @@ class OrderRead(BaseModel):
     timeline: list
     art_versions: list
     quotation: dict
+    payment: dict
     observations: str
     production_stage: str | None
     created_at: datetime

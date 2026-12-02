@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/useApp';
 import { orderApi } from '../../services/auth.js';
 import { FileUploadZone } from '../../components/shared/FileUploadZone';
+import { Modal } from '../../components/common/Modal';
 import { formatCurrency } from '../../utils/brazilianFormats';
 import {
   ArrowLeft,
@@ -13,9 +14,10 @@ import {
 } from 'lucide-react';
 
 export function NovoPedido() {
-  const { services, selectedServiceId, currentUser, navigateTo, createOrder, addToCart, addToast } = useApp();
+  const { services, settings, selectedServiceId, currentUser, navigateTo, createOrder, addToCart, addToast } = useApp();
 
-  const service = services.find(s => s.id === selectedServiceId) || services[0];
+  const service = services.find(s => String(s.id) === String(selectedServiceId))
+    || (!selectedServiceId ? services[0] : null);
 
   const defaultSpecs = useMemo(() => {
     if (!service?.requirements) return {};
@@ -34,12 +36,54 @@ export function NovoPedido() {
   const [uploadedFile, setUploadedFile] = useState(null);
   const [clientObservations, setClientObservations] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [quote, setQuote] = useState({ key: '', price: null, error: '' });
+  const [artworkRatio, setArtworkRatio] = useState({ status: 'idle', actual: null, pixelWidth: null, pixelHeight: null });
 
   const formSpecs = useMemo(
     () => ({ ...defaultSpecs, ...(service ? specOverridesByService[service.id] : {}) }),
     [defaultSpecs, specOverridesByService, service]
   );
+
+  const selectedPricingVariant = (service?.pricing?.variants || []).find((variant) => variant.name === formSpecs.variacao);
+  const artworkWidth = Number(selectedPricingVariant?.width ?? formSpecs.largura);
+  const artworkHeight = Number(selectedPricingVariant?.height ?? formSpecs.altura);
+  const hasPhysicalDimensions = artworkWidth > 0 && artworkHeight > 0;
+
+  useEffect(() => {
+    if (!uploadedFile || !hasPhysicalDimensions) {
+      setArtworkRatio({ status: 'idle', actual: null, pixelWidth: null, pixelHeight: null });
+      return undefined;
+    }
+
+    const extension = uploadedFile.name?.split('.').pop()?.toLowerCase();
+    if (!['png', 'jpg', 'jpeg'].includes(extension) || !uploadedFile.raw) {
+      setArtworkRatio({ status: 'manual', actual: null, pixelWidth: null, pixelHeight: null });
+      return undefined;
+    }
+
+    let active = true;
+    const objectUrl = URL.createObjectURL(uploadedFile.raw);
+    const image = new Image();
+    setArtworkRatio({ status: 'checking', actual: null, pixelWidth: null, pixelHeight: null });
+    image.onload = () => {
+      if (!active) return;
+      const actual = image.naturalWidth / image.naturalHeight;
+      const target = artworkWidth / artworkHeight;
+      setArtworkRatio({
+        status: Math.abs(actual - target) / target <= 0.03 ? 'match' : 'mismatch',
+        actual, pixelWidth: image.naturalWidth, pixelHeight: image.naturalHeight
+      });
+    };
+    image.onerror = () => {
+      if (active) setArtworkRatio({ status: 'manual', actual: null, pixelWidth: null, pixelHeight: null });
+    };
+    image.src = objectUrl;
+    return () => {
+      active = false;
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [uploadedFile, hasPhysicalDimensions, artworkWidth, artworkHeight]);
 
   const currentQuoteKey = JSON.stringify([service?.id ?? null, formSpecs]);
 
@@ -122,10 +166,13 @@ export function NovoPedido() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!canSubmitOrder || !validateArtwork()) return;
+    setIsConfirmOpen(true);
+  };
 
+  const handleConfirmSubmit = async () => {
     setIsSubmitting(true);
     try {
-      await createOrder({
+      const result = await createOrder({
         serviceId: service.id,
         serviceName: service.name,
         specs: formSpecs,
@@ -133,6 +180,7 @@ export function NovoPedido() {
         observations: clientObservations,
         file: uploadedFile
       });
+      if (result?.ok) setIsConfirmOpen(false);
     } finally {
       setIsSubmitting(false);
     }
@@ -287,6 +335,12 @@ export function NovoPedido() {
                           </option>
                         ))}
                       </select>
+                      {key === 'variacao' && selectedPricingVariant && (
+                        <p className="mt-2 rounded-lg bg-cyan-50 px-3 py-2 text-[11px] text-cyan-900">
+                          Dimensões predefinidas: <strong>{selectedPricingVariant.width} × {selectedPricingVariant.height} cm</strong>
+                          {selectedPricingVariant.material && <> · Material: <strong>{selectedPricingVariant.material}</strong></>}
+                        </p>
+                      )}
                     </div>
                   );
                 }
@@ -336,6 +390,19 @@ export function NovoPedido() {
               onRemoveFile={() => setUploadedFile(null)}
               label="Envio de Arte Gráfica (PDF, CDR, AI, PSD, PNG)"
             />
+            {hasPhysicalDimensions && uploadedFile && (
+              <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
+                {artworkRatio.status === 'checking' && 'Lendo as proporções do arquivo…'}
+                {(artworkRatio.status === 'match' || artworkRatio.status === 'mismatch') && (
+                  <>
+                    <p>Proporção da arte: <strong>{artworkRatio.pixelWidth} × {artworkRatio.pixelHeight} px ({artworkRatio.actual.toFixed(2)}:1)</strong></p>
+                    <p className="mt-1">Tamanho escolhido: <strong>{artworkWidth} × {artworkHeight} cm ({(artworkWidth / artworkHeight).toFixed(2)}:1)</strong></p>
+                    <p className="mt-1 text-sky-800">A compatibilidade e a aprovação serão avaliadas pelo responsável técnico.</p>
+                  </>
+                )}
+                {artworkRatio.status === 'manual' && `Tamanho escolhido: ${artworkWidth} × ${artworkHeight} cm. O responsável técnico avaliará as dimensões do arquivo e decidirá sobre a aprovação.`}
+              </div>
+            )}
           </div>
         </div>
 
@@ -403,6 +470,9 @@ export function NovoPedido() {
                   </span>
                 )}
               </div>
+              {totalCalculated !== null && !quoteLoading && !quoteError && (
+                <p className="mt-1 text-[10px] text-gray-500">Valor final com custos e margem da gráfica incluídos.</p>
+              )}
             </div>
 
             {/* Action Buttons */}
@@ -447,6 +517,28 @@ export function NovoPedido() {
           </div>
         </div>
       </div>
+      <Modal isOpen={isConfirmOpen} onClose={() => !isSubmitting && setIsConfirmOpen(false)} title="Confirmar seu pedido" maxWidth="max-w-lg">
+        <div className="space-y-5">
+          <div className="flex gap-4 rounded-2xl bg-amber-50 border border-amber-200 p-4">
+            <div className="w-11 h-11 shrink-0 rounded-xl bg-[#ffdd00] text-gray-900 flex items-center justify-center">
+              <ShieldCheck className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="font-bold text-gray-900">Revise antes de enviar</p>
+              <p className="text-sm text-gray-600 mt-1">A gráfica vai conferir a arte e poderá ajustar este orçamento antes de iniciar a produção.</p>
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 p-4">
+            <div><p className="text-xs text-gray-500">Serviço</p><p className="font-bold text-gray-900">{service.name}</p></div>
+            <div className="text-right"><p className="text-xs text-gray-500">Estimativa atual</p><p className="text-lg font-black text-brand-navy">{formatCurrency(totalCalculated)}</p></div>
+          </div>
+          <p className="text-xs text-gray-500">Nenhum pagamento será feito agora. O Pix ficará disponível após a aprovação do pedido.</p>
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setIsConfirmOpen(false)} disabled={isSubmitting} className="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-bold text-sm hover:bg-gray-50 disabled:opacity-50">Revisar pedido</button>
+            <button type="button" onClick={handleConfirmSubmit} disabled={isSubmitting} className="px-5 py-2.5 rounded-xl bg-brand-navy text-white font-bold text-sm hover:bg-brand-dark disabled:opacity-60">{isSubmitting ? 'Enviando...' : 'Confirmar e enviar'}</button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

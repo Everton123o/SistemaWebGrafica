@@ -19,6 +19,8 @@ DEFAULTS = {
     "storeAddress": "Delmiro Gouveia - AL",
     "whatsappNumber": "(82) 99999-9999",
     "contactEmail": "atendimento@printpro.com.br",
+    "pixKey": "",
+    "pixRecipient": "",
 }
 
 
@@ -33,6 +35,8 @@ class SettingsWrite(BaseModel):
     storeAddress: str = Field(max_length=255)
     whatsappNumber: str = Field(max_length=30)
     contactEmail: str = Field(max_length=255)
+    pixKey: str = Field(default="", max_length=200)
+    pixRecipient: str = Field(default="", max_length=100)
 
 
 @router.get("")

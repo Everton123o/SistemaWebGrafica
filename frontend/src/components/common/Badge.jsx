@@ -39,6 +39,8 @@ export function OrderStatusBadge({ status, size = 'md' }) {
           Pronto / Finalizado
         </span>
       );
+    case 'CANCELADO':
+      return <span className={`inline-flex items-center gap-1 rounded-full bg-gray-100 text-gray-600 border border-gray-300 ${sizeClasses}`}>Cancelado</span>;
     default:
       return (
         <span className={`inline-flex items-center gap-1 rounded-full bg-gray-100 text-gray-700 border border-gray-300 ${sizeClasses}`}>

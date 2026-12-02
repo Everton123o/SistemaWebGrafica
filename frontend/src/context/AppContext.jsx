@@ -620,7 +620,7 @@ export function AppProvider({ children }) {
       ...quotationData,
       status: 'Atualizado pela gráfica'
     };
-    const nextTotal = Number(quotationData.total || targetOrder.totalValue);
+    const nextTotal = Number(quotationData.total ?? targetOrder.totalValue);
 
     try {
       let mergedOrder = {
@@ -642,6 +642,47 @@ export function AppProvider({ children }) {
       return { ok: true };
     } catch (error) {
       addToast(error.message || 'Erro ao atualizar orçamento.', 'error');
+      return { ok: false, error: error.message };
+    }
+  };
+
+  const cancelOrder = async (orderId) => {
+    const target = orders.find((order) => order.id === orderId);
+    if (!target || typeof target.dbId !== 'number') return { ok: false, error: 'Pedido não encontrado.' };
+    try {
+      const saved = await orderApi.cancel(target.dbId);
+      setOrders((items) => items.map((order) => order.id === orderId ? saved : order));
+      addToast(`Pedido #${orderId} cancelado.`, 'success');
+      return { ok: true };
+    } catch (error) {
+      addToast(error.message || 'Não foi possível cancelar o pedido.', 'error');
+      return { ok: false, error: error.message };
+    }
+  };
+
+  const requestPixPayment = async (orderId) => {
+    const target = orders.find((order) => order.id === orderId);
+    if (!target || typeof target.dbId !== 'number') return { ok: false };
+    try {
+      const saved = await orderApi.requestPix(target.dbId);
+      setOrders((items) => items.map((order) => order.id === orderId ? saved : order));
+      return { ok: true };
+    } catch (error) {
+      addToast(error.message || 'Não foi possível solicitar o Pix.', 'error');
+      return { ok: false, error: error.message };
+    }
+  };
+
+  const confirmPayment = async (orderId) => {
+    const target = orders.find((order) => order.id === orderId);
+    if (!target || typeof target.dbId !== 'number') return { ok: false };
+    try {
+      const saved = await orderApi.confirmPayment(target.dbId);
+      setOrders((items) => items.map((order) => order.id === orderId ? saved : order));
+      addToast(`Pagamento do pedido #${orderId} confirmado.`, 'success');
+      return { ok: true };
+    } catch (error) {
+      addToast(error.message || 'Não foi possível confirmar o Pix.', 'error');
       return { ok: false, error: error.message };
     }
   };
@@ -760,11 +801,16 @@ export function AppProvider({ children }) {
       freeFileCheck: Boolean(merged.freeFileCheck),
       storeAddress: String(merged.storeAddress ?? ''),
       whatsappNumber: String(merged.whatsappNumber ?? ''),
-      contactEmail: String(merged.contactEmail ?? '')
+      contactEmail: String(merged.contactEmail ?? ''),
+      pixKey: String(merged.pixKey ?? ''),
+      pixRecipient: String(merged.pixRecipient ?? '')
     };
     try {
       const saved = await settingsApi.save(payload);
       setSettings(saved);
+      serviceApi.list().then((items) => {
+        if (items.length > 0) setServices(items);
+      }).catch(() => {});
       addToast('Configurações de preços e margens salvas com sucesso!', 'success');
       return saved;
     } catch (error) {
@@ -832,6 +878,9 @@ export function AppProvider({ children }) {
         releaseToProduction,
         advanceProductionStage,
         updateQuotation,
+        cancelOrder,
+        requestPixPayment,
+        confirmPayment,
         addService,
         updateService,
         toggleServiceStatus,

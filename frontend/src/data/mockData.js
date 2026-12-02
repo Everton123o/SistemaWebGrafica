@@ -112,7 +112,7 @@ export const INITIAL_SERVICES = [
     id: 3,
     name: 'Banner em Lona com Acabamento Completo',
     slug: 'banner-lona-com-acabamento',
-    category: 'Comunicação Visual',
+    category: 'Banners & Lonas',
     description: 'Banner de alta durabilidade para fachadas, feiras, eventos e promoções. Impressão fotográfica de alta resolução.',
     priceFrom: 34.90,
     unit: '1 unidade',
@@ -278,7 +278,7 @@ export const INITIAL_SERVICES = [
     id: 6,
     name: 'Wind Banner Kit Completo (Haste + Base)',
     slug: 'wind-banner-kit-completo',
-    category: 'Comunicação Visual',
+    category: 'Banners & Lonas',
     description: 'Chame atenção na entrada da sua loja em Delmiro Gouveia com Wind Banner resistente ao vento.',
     priceFrom: 149.90,
     unit: '1 kit completo',
@@ -779,5 +779,7 @@ export const INITIAL_SETTINGS = {
   freeFileCheck: true,
   storeAddress: 'Delmiro Gouveia - AL',
   whatsappNumber: '(82) 99999-9999',
-  contactEmail: 'atendimento@printpro.com.br'
+  contactEmail: 'atendimento@printpro.com.br',
+  pixKey: '',
+  pixRecipient: ''
 };

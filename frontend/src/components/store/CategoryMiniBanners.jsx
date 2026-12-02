@@ -32,7 +32,7 @@ export function CategoryMiniBanners() {
     },
     {
       name: 'Banners & Lonas',
-      category: 'Comunicação Visual',
+      category: 'Banners & Lonas',
       icon: Flag,
       badge: 'Produção 24h',
       bg: 'from-amber-500 to-orange-600'
@@ -53,7 +53,7 @@ export function CategoryMiniBanners() {
     },
     {
       name: 'Wind Banners',
-      category: 'Comunicação Visual',
+      category: 'Banners & Lonas',
       keyword: 'wind',
       icon: Flag,
       badge: 'Kit Completo',
@@ -76,15 +76,14 @@ export function CategoryMiniBanners() {
   ];
 
   const handleCategoryClick = (cat) => {
-    const match = cat.keyword
-      ? activeServices.find(s => s.name.toLowerCase().includes(cat.keyword))
-      : activeServices.find(s => s.category === cat.category);
-
-    if (match) {
-      navigateTo('novo-pedido', { serviceId: match.id });
-    } else {
-      navigateTo('catalogo', { category: cat.category });
+    if (cat.keyword) {
+      const match = activeServices.find(s => s.name.toLowerCase().includes(cat.keyword));
+      if (match) {
+        navigateTo('novo-pedido', { serviceId: match.id });
+        return;
+      }
     }
+    navigateTo('catalogo', { category: cat.category });
   };
 
   return (

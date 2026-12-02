@@ -62,7 +62,8 @@ async def upload_artwork(order_id: int, file: UploadFile = File(...),
     try:
         session.flush()
         versions[-1]["artworkId"] = artwork.id
-        order.art_versions = versions
+        # Assign a fresh list so SQLAlchemy detects the JSON change and stores the ID.
+        order.art_versions = [dict(version) for version in versions]
         session.commit()
         session.refresh(artwork)
     except Exception:

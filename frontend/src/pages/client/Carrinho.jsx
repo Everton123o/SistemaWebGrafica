@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/useApp';
 import { formatCurrency } from '../../utils/brazilianFormats';
+import { Modal } from '../../components/common/Modal';
 import { ShoppingCart, Trash2, ArrowRight, ArrowLeft, MapPin, LoaderCircle } from 'lucide-react';
 
 export function Carrinho() {
   const { cart, removeFromCart, clearCart, createOrder, navigateTo, addToast } = useApp();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
   const subtotal = cart.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
   const total = subtotal;
@@ -37,6 +39,7 @@ export function Carrinho() {
       }
 
       if (createdCount === cart.length) {
+        setIsConfirmOpen(false);
         clearCart();
         addToast(`${createdCount} pedido(s) criado(s) e enviado(s) para análise!`, 'success');
         navigateTo('meus-pedidos');
@@ -155,7 +158,7 @@ export function Carrinho() {
               {/* Checkout Button */}
               <button
                 type="button"
-                onClick={handleFinalizeOrders}
+                onClick={() => setIsConfirmOpen(true)}
                 disabled={isSubmitting}
                 className="w-full py-3.5 px-4 rounded-xl bg-[#ffdd00] hover:bg-[#ffe633] disabled:opacity-60 text-gray-950 font-black text-xs sm:text-sm transition-all transform hover:scale-[1.02] shadow-md flex items-center justify-center gap-2"
               >
@@ -190,6 +193,28 @@ export function Carrinho() {
           </button>
         </div>
       )}
+      <Modal isOpen={isConfirmOpen} onClose={() => !isSubmitting && setIsConfirmOpen(false)} title="Confirmar finalização" maxWidth="max-w-lg">
+        <div className="space-y-5">
+          <div className="flex gap-4 rounded-2xl bg-amber-50 border border-amber-200 p-4">
+            <div className="w-11 h-11 shrink-0 rounded-xl bg-[#ffdd00] text-gray-900 flex items-center justify-center">
+              <ShoppingCart className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="font-bold text-gray-900">Tudo pronto para enviar?</p>
+              <p className="text-sm text-gray-600 mt-1">A gráfica revisará as artes e poderá ajustar os orçamentos antes de iniciar a produção.</p>
+            </div>
+          </div>
+          <div className="rounded-xl border border-gray-200 divide-y divide-gray-100">
+            {cart.map((item) => <div key={item.cartId} className="flex items-center justify-between gap-3 px-4 py-3 text-sm"><span className="text-gray-700">{item.name}</span><strong className="text-gray-900">{formatCurrency(item.price)}</strong></div>)}
+            <div className="flex items-center justify-between px-4 py-3 bg-gray-50 rounded-b-xl"><span className="font-bold text-gray-700">Total estimado</span><strong className="text-lg text-brand-navy">{formatCurrency(total)}</strong></div>
+          </div>
+          <p className="text-xs text-gray-500">Nenhum pagamento será feito agora. O Pix será solicitado após a aprovação de cada pedido.</p>
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setIsConfirmOpen(false)} disabled={isSubmitting} className="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-bold text-sm hover:bg-gray-50 disabled:opacity-50">Voltar ao carrinho</button>
+            <button type="button" onClick={handleFinalizeOrders} disabled={isSubmitting} className="px-5 py-2.5 rounded-xl bg-brand-navy text-white font-bold text-sm hover:bg-brand-dark disabled:opacity-60">{isSubmitting ? 'Enviando pedidos...' : `Confirmar ${cart.length} pedido(s)`}</button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

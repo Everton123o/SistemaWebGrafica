@@ -31,6 +31,7 @@ class Order(Base):
     timeline: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     art_versions: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     quotation: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    payment: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     observations: Mapped[str] = mapped_column(String(1000), nullable=False, default="")
     production_stage: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
 

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/useApp';
-import { DollarSign, Sliders, Save, Percent, Layers, ShieldCheck } from 'lucide-react';
+import { DollarSign, Sliders, Save, Percent, ShieldCheck } from 'lucide-react';
 
 export function AdminPrecos() {
   const { settings, settingsLoaded, updateSettings } = useApp();
@@ -18,11 +18,11 @@ export function AdminPrecos() {
 
 function AdminPrecosForm({ settings, updateSettings }) {
   const [markupPercentage, setMarkupPercentage] = useState(settings.markupPercentage ?? 45);
-  const [squareMeterLonaRate, setSquareMeterLonaRate] = useState(settings.squareMeterLonaRate ?? 38.00);
-  const [thousandCoucheRate, setThousandCoucheRate] = useState(settings.thousandCoucheRate ?? 48.00);
   const [uvVarnishFee, setUvVarnishFee] = useState(settings.uvVarnishFee ?? 35.00);
   const [minUrgencyHours, setMinUrgencyHours] = useState(settings.minUrgencyHours ?? 24);
   const [freeFileCheck, setFreeFileCheck] = useState(settings.freeFileCheck !== false);
+  const [pixKey, setPixKey] = useState(settings.pixKey ?? '');
+  const [pixRecipient, setPixRecipient] = useState(settings.pixRecipient ?? '');
   const [isSaving, setIsSaving] = useState(false);
 
   const handleSave = async (e) => {
@@ -32,11 +32,13 @@ function AdminPrecosForm({ settings, updateSettings }) {
     try {
       await updateSettings({
         markupPercentage: Number(markupPercentage),
-        squareMeterLonaRate: Number(squareMeterLonaRate),
-        thousandCoucheRate: Number(thousandCoucheRate),
+        squareMeterLonaRate: Number(settings.squareMeterLonaRate ?? 38),
+        thousandCoucheRate: Number(settings.thousandCoucheRate ?? 48),
         uvVarnishFee: Number(uvVarnishFee),
         minUrgencyHours: Number(minUrgencyHours),
-        freeFileCheck
+        freeFileCheck,
+        pixKey: pixKey.trim(),
+        pixRecipient: pixRecipient.trim()
       });
     } finally {
       setIsSaving(false);
@@ -98,89 +100,16 @@ function AdminPrecosForm({ settings, updateSettings }) {
           </div>
         </div>
 
-        {/* Card 2: Custos de Insumos Base */}
-        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4">
-          <h2 className="text-xs font-bold text-gray-800 uppercase tracking-wider flex items-center gap-2">
-            <Layers className="w-4 h-4 text-brand-cyan" />
-            <span>2. Tabela Base de Insumos & Matéria-Prima</span>
-          </h2>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div>
-              <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">
-                Lona 440g - Custo por Metro Quadrado (R$/m²)
-              </label>
-              <div className="relative">
-                <span className="absolute left-3 top-2.5 text-gray-400 font-bold">R$</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={squareMeterLonaRate}
-                  onChange={(e) => setSquareMeterLonaRate(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-bold"
-                  required
-                />
-              </div>
-              <span className="text-[10px] text-gray-400 mt-0.5 block">Utilizado no cálculo de Banners e Fachadas</span>
-            </div>
-
-            <div>
-              <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">
-                Papel Couché 300g - Custo Milheiro Base (R$)
-              </label>
-              <div className="relative">
-                <span className="absolute left-3 top-2.5 text-gray-400 font-bold">R$</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={thousandCoucheRate}
-                  onChange={(e) => setThousandCoucheRate(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-bold"
-                  required
-                />
-              </div>
-              <span className="text-[10px] text-gray-400 mt-0.5 block">Utilizado para Cartões de Visita e Folhetos</span>
-            </div>
-
-            <div>
-              <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">
-                Taxa de Acabamento Verniz Localizado UV (R$)
-              </label>
-              <div className="relative">
-                <span className="absolute left-3 top-2.5 text-gray-400 font-bold">R$</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={uvVarnishFee}
-                  onChange={(e) => setUvVarnishFee(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-bold"
-                  required
-                />
-              </div>
-              <span className="text-[10px] text-gray-400 mt-0.5 block">Adicional fixo por lote</span>
-            </div>
-
-            <div>
-              <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">
-                Prazo Mínimo de Urgência (Horas)
-              </label>
-              <input
-                type="number"
-                value={minUrgencyHours}
-                onChange={(e) => setMinUrgencyHours(e.target.value)}
-                className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-bold"
-                required
-              />
-              <span className="text-[10px] text-gray-400 mt-0.5 block">Produção expressa em Delmiro Gouveia</span>
-            </div>
-          </div>
+        <div className="rounded-2xl border border-cyan-200 bg-cyan-50 p-4 text-xs text-cyan-950">
+          <p className="font-bold">Custos de material e tamanhos são configurados em cada serviço.</p>
+          <p className="mt-1">No Catálogo de Serviços, edite ou crie um produto para definir tamanhos, dimensões, consumo de insumo e custo por unidade de cada variante. O orçamento usa o maior valor entre o preço base e o custo configurado com a margem abaixo.</p>
         </div>
 
-        {/* Card 3: Políticas Comerciais */}
+        {/* Card 2: Políticas Comerciais */}
         <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-3 text-xs">
           <h2 className="font-bold text-gray-800 uppercase tracking-wider flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span>3. Políticas de Pré-Impressão & Checagem</span>
+            <span>2. Políticas de Pré-Impressão & Checagem</span>
           </h2>
 
           <label className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-gray-50 cursor-pointer">
@@ -196,6 +125,19 @@ function AdminPrecosForm({ settings, updateSettings }) {
           </label>
         </div>
 
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-3">
+          <h2 className="text-xs font-bold text-gray-800 uppercase tracking-wider">Pagamento por Pix</h2>
+          <p className="text-xs text-gray-500">O cliente verá esta chave e o valor do orçamento para fazer a transferência. A equipe precisa conferir o recebimento e confirmar o pagamento no sistema.</p>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <label className="text-xs font-semibold text-gray-700">Chave Pix
+              <input value={pixKey} onChange={(e) => setPixKey(e.target.value)} maxLength={200} className="mt-1 w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl" placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória" />
+            </label>
+            <label className="text-xs font-semibold text-gray-700">Nome do recebedor
+              <input value={pixRecipient} onChange={(e) => setPixRecipient(e.target.value)} maxLength={100} className="mt-1 w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl" placeholder="Nome que aparece no banco" />
+            </label>
+          </div>
+        </div>
+
         {/* Save Button */}
         <div className="flex justify-end">
           <button
@@ -204,7 +146,7 @@ function AdminPrecosForm({ settings, updateSettings }) {
             className="px-6 py-3 rounded-xl bg-brand-navy hover:bg-brand-dark disabled:opacity-60 text-white font-black text-xs sm:text-sm shadow-md transition flex items-center gap-2"
           >
             <Save className="w-4 h-4" />
-            <span>{isSaving ? 'Salvando...' : 'Salvar Configurações de Preços e Margens'}</span>
+            <span>{isSaving ? 'Salvando...' : 'Salvar Configurações de Margem e Pagamento'}</span>
           </button>
         </div>
 

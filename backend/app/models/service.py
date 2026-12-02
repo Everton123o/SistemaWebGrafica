@@ -22,6 +22,7 @@ class Service(Base):
     delivery_days: Mapped[int] = mapped_column(nullable=False, default=1)
     image: Mapped[str] = mapped_column(String(2048), nullable=False, default="")
     requirements: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    pricing: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     rating: Mapped[float] = mapped_column(Float, nullable=False, default=5)
     review_count: Mapped[int] = mapped_column(nullable=False, default=0)
     badge: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)

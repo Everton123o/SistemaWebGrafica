@@ -16,6 +16,7 @@ class ServiceWrite(BaseModel):
     deliveryDays: int = Field(alias="delivery_days", default=1, ge=1)
     image: str = Field(default="", max_length=2048)
     requirements: dict = Field(default_factory=dict)
+    pricing: dict = Field(default_factory=dict)
     popular: bool = False
     inactive: bool = False
     badge: str | None = Field(default=None, max_length=80)
@@ -31,6 +32,7 @@ class ServiceWrite(BaseModel):
             "delivery_days": self.deliveryDays,
             "image": self.image,
             "requirements": self.requirements,
+            "pricing": self.pricing,
             "popular": self.popular,
             "inactive": self.inactive,
             "badge": self.badge,
@@ -50,6 +52,7 @@ class ServiceRead(BaseModel):
     delivery_days: int
     image: str
     requirements: dict
+    pricing: dict
     rating: float
     review_count: int
     badge: str | None

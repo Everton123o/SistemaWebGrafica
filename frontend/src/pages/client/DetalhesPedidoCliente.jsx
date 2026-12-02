@@ -3,6 +3,7 @@ import { useApp } from '../../context/useApp';
 import { OrderStatusBadge, ArtStatusBadge } from '../../components/common/Badge';
 import { OrderTimeline } from '../../components/shared/OrderTimeline';
 import { FileUploadZone } from '../../components/shared/FileUploadZone';
+import { Modal } from '../../components/common/Modal';
 import { formatCurrency, formatDate } from '../../utils/brazilianFormats';
 import {
   ArrowLeft,
@@ -14,13 +15,16 @@ import {
 } from 'lucide-react';
 
 export function DetalhesPedidoCliente() {
-  const { orders, selectedOrderId, navigateTo, submitClientCorrection, downloadArtwork, addToast } = useApp();
+  const { orders, selectedOrderId, navigateTo, submitClientCorrection, downloadArtwork, addToast, cancelOrder, requestPixPayment } = useApp();
 
   const order = orders.find(o => o.id === selectedOrderId) || orders[0];
 
   const [newCorrectionFile, setNewCorrectionFile] = useState(null);
   const [correctionNote, setCorrectionNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isPaymentLoading, setIsPaymentLoading] = useState(false);
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
 
   if (!order) {
     return (
@@ -40,6 +44,33 @@ export function DetalhesPedidoCliente() {
   const artVersions = order.artVersions || [];
   const isAwaitingCorrection = order.status === 'AGUARDANDO_CORRECAO';
   const latestArt = artVersions[artVersions.length - 1];
+  const canCancel = !['EM_PRODUCAO', 'FINALIZADO', 'CANCELADO'].includes(order.status);
+  const payment = order.payment || {};
+
+  const handleRequestPix = async () => {
+    setIsPaymentLoading(true);
+    try { await requestPixPayment(order.id); }
+    finally { setIsPaymentLoading(false); }
+  };
+
+  const handleCancelOrder = () => setIsCancelModalOpen(true);
+
+  const handleConfirmCancellation = async () => {
+    setIsCancelling(true);
+    try {
+      const result = await cancelOrder(order.id);
+      if (result?.ok) setIsCancelModalOpen(false);
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
+  const copyPixKey = async () => {
+    try {
+      await navigator.clipboard.writeText(payment.pixKey || '');
+      addToast('Chave Pix copiada.', 'success');
+    } catch { addToast('Não foi possível copiar. Selecione e copie a chave manualmente.', 'warning'); }
+  };
 
   const handleSubmitCorrection = async (e) => {
     e.preventDefault();
@@ -135,6 +166,32 @@ export function DetalhesPedidoCliente() {
           </div>
         )}
       </div>
+
+      {order.status === 'APROVADO' && payment.status !== 'PAGO' && (
+        <section className="bg-white rounded-2xl border border-emerald-200 p-5 shadow-sm space-y-3">
+          <div>
+            <h2 className="font-black text-gray-900">Pagamento por Pix</h2>
+            <p className="text-xs text-gray-600 mt-1">Com a arte aprovada, solicite os dados Pix para pagar o valor confirmado. A gráfica confere o recebimento antes de liberar a produção.</p>
+          </div>
+          {!payment.pixKey ? (
+            <button type="button" onClick={handleRequestPix} disabled={isPaymentLoading} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-60">
+              {isPaymentLoading ? 'Carregando...' : 'Ver dados para pagar com Pix'}
+            </button>
+          ) : (
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm space-y-2">
+              <p><strong>Valor:</strong> {formatCurrency(payment.amount)}</p>
+              <p><strong>Recebedor:</strong> {payment.recipient}</p>
+              <p className="break-all"><strong>Chave Pix:</strong> {payment.pixKey}</p>
+              <button type="button" onClick={copyPixKey} className="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 text-xs font-bold">Copiar chave</button>
+              <p className="text-xs text-emerald-900">Após pagar, aguarde a conferência da gráfica. Este site não confirma a transferência automaticamente.</p>
+              {payment.status === 'AGUARDANDO_CONFIRMACAO' && <p className="text-xs font-bold text-amber-800">Pagamento aguardando conferência.</p>}
+            </div>
+          )}
+        </section>
+      )}
+      {payment.status === 'PAGO' && <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-900"><strong>Pix confirmado.</strong> A gráfica pode liberar o pedido para produção.</div>}
+      {payment.status === 'REEMBOLSO_PENDENTE' && <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900">Pedido cancelado. A gráfica precisa combinar e registrar o reembolso do Pix manualmente.</div>}
+      {canCancel && <div className="text-right"><button type="button" onClick={handleCancelOrder} className="px-3 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-bold">Cancelar pedido</button></div>}
 
       {/* CORRECTION REQUEST BOX & SUBMISSION FORM */}
       {isAwaitingCorrection && (
@@ -314,6 +371,29 @@ export function DetalhesPedidoCliente() {
       <div className="bg-white rounded-2xl border border-gray-200/90 p-6 shadow-sm">
         <OrderTimeline timeline={order.timeline} />
       </div>
+
+      <Modal isOpen={isCancelModalOpen} onClose={() => !isCancelling && setIsCancelModalOpen(false)} title="Cancelar pedido" maxWidth="max-w-lg">
+        <div className="space-y-5">
+          <div className="flex gap-4 rounded-2xl border border-rose-200 bg-rose-50 p-4">
+            <div className="w-11 h-11 shrink-0 rounded-xl bg-white text-rose-600 border border-rose-100 flex items-center justify-center">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="font-bold text-gray-900">Tem certeza que deseja cancelar?</p>
+              <p className="text-sm text-gray-600 mt-1">O pedido será encerrado e não poderá continuar para produção.</p>
+            </div>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 flex items-center justify-between gap-4">
+            <div><p className="text-[11px] uppercase font-bold tracking-wide text-gray-500">Pedido #{order.id}</p><p className="text-sm font-semibold text-gray-900 mt-0.5">{order.serviceName}</p></div>
+            <div className="text-right"><p className="text-[11px] text-gray-500">Valor</p><p className="font-black text-gray-900">{formatCurrency(order.totalValue)}</p></div>
+          </div>
+          {payment.status === 'PAGO' && <p className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-900">Como o Pix já foi pago, a gráfica precisará combinar o reembolso manualmente.</p>}
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-1">
+            <button type="button" onClick={() => setIsCancelModalOpen(false)} disabled={isCancelling} className="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-bold text-sm hover:bg-gray-50 disabled:opacity-50">Manter pedido</button>
+            <button type="button" onClick={handleConfirmCancellation} disabled={isCancelling} className="px-5 py-2.5 rounded-xl bg-rose-600 text-white font-bold text-sm hover:bg-rose-700 disabled:opacity-60">{isCancelling ? 'Cancelando...' : 'Sim, cancelar pedido'}</button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

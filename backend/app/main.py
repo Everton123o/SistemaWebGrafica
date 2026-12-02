@@ -32,7 +32,7 @@ def create_app() -> FastAPI:
         if response.status_code == 401:
             response.delete_cookie("printpro_access", path="/", samesite="strict")
             response.delete_cookie("printpro_csrf", path="/", samesite="strict")
-        response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+        response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' https: data: blob:; frame-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"

@@ -209,7 +209,10 @@ export const orderApi = {
     body: patch,
     authenticated: true
   })),
-  update: async (id, patch) => mapOrder(await apiRequest(`/orders/${id}`, { method: 'PATCH', body: patch, authenticated: true }))
+  update: async (id, patch) => mapOrder(await apiRequest(`/orders/${id}`, { method: 'PATCH', body: patch, authenticated: true })),
+  cancel: async (dbId) => mapOrder(await apiRequest(`/orders/${dbId}/cancel`, { method: 'POST', authenticated: true })),
+  requestPix: async (dbId) => mapOrder(await apiRequest(`/orders/${dbId}/payment/pix`, { method: 'POST', authenticated: true })),
+  confirmPayment: async (dbId) => mapOrder(await apiRequest(`/orders/${dbId}/payment/confirm`, { method: 'POST', authenticated: true }))
 };
 
 export const artworkApi = {

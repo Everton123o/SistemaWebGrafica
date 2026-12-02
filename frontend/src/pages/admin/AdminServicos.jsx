@@ -16,6 +16,7 @@ import {
 export function AdminServicos() {
   const {
     services,
+    settings,
     addService,
     updateService,
     toggleServiceStatus,
@@ -30,14 +31,23 @@ export function AdminServicos() {
 
   // Service form state
   const [name, setName] = useState('');
-  const [category, setCategory] = useState('Cartão de Visita');
+  const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
-  const [priceFrom, setPriceFrom] = useState(45.00);
   const [unit, setUnit] = useState('500 unidades');
   const [deliveryDays, setDeliveryDays] = useState(2);
   const [image, setImage] = useState('');
   const [popular, setPopular] = useState(false);
   const [badge, setBadge] = useState('');
+  const [variants, setVariants] = useState([]);
+  const newVariant = (name = '') => ({ name, width: '', height: '', material: '', consumption: '1', unit: 'unidade', unitCost: '0', additionalCost: '0' });
+  const fixedSizeVariants = (savedVariants = []) => ['P', 'M', 'G'].map((size) => {
+    const saved = savedVariants.find((variant) => String(variant.name).trim().toUpperCase() === size);
+    return saved ? {
+      ...newVariant(size), ...saved, name: size,
+      width: saved.width ?? '', height: saved.height ?? '', material: saved.material || '',
+      consumption: saved.consumption ?? '1', unit: saved.unit || 'unidade', unitCost: saved.unitCost ?? '0'
+    } : newVariant(size);
+  });
 
   // Requirements editor state
   const [currentRequirements, setCurrentRequirements] = useState({});
@@ -48,14 +58,14 @@ export function AdminServicos() {
   const handleOpenCreateService = () => {
     setSelectedService(null);
     setName('');
-    setCategory('Cartão de Visita');
+    setCategory('');
     setDescription('');
-    setPriceFrom(45.00);
     setUnit('500 unidades');
     setDeliveryDays(2);
     setImage('https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=600');
     setPopular(false);
     setBadge('');
+    setVariants(fixedSizeVariants());
     setModalError('');
     setIsServiceModalOpen(true);
   };
@@ -65,12 +75,12 @@ export function AdminServicos() {
     setName(service.name);
     setCategory(service.category);
     setDescription(service.description);
-    setPriceFrom(service.priceFrom);
     setUnit(service.unit);
     setDeliveryDays(service.deliveryDays);
     setImage(service.image);
     setPopular(Boolean(service.popular));
     setBadge(service.badge || '');
+    setVariants(fixedSizeVariants(service.pricing?.variants || []));
     setModalError('');
     setIsServiceModalOpen(true);
   };
@@ -81,44 +91,50 @@ export function AdminServicos() {
     setModalError('');
     setIsSaving(true);
     try {
-      if (selectedService) {
-        await updateService(selectedService.id, {
-          name,
-          category,
-          description,
-          priceFrom: Number(priceFrom),
-          unit,
-          deliveryDays: Number(deliveryDays),
-          image,
-          popular,
-          badge: badge.trim() || null
-        });
-      } else {
-        await addService({
-          name,
-          category,
-          description,
-          priceFrom: Number(priceFrom),
-          unit,
-          deliveryDays: Number(deliveryDays),
-          image,
-          popular,
-          badge: badge.trim() || null,
-          requirements: {
-            quantidade: {
-              label: 'Quantidade',
-              type: 'select',
-              options: ['100', '250', '500', '1000'],
-              default: '500'
-            },
-            uploadArte: {
-              label: 'Arquivo de Arte',
-              type: 'file',
-              required: true
-            }
-          }
-        });
+      const normalizedVariants = ['P', 'M', 'G'].map((size) => {
+        const variant = variants.find((item) => item.name === size) || newVariant(size);
+        return {
+          name: size,
+          width: variant.width === '' ? null : Number(variant.width),
+          height: variant.height === '' ? null : Number(variant.height),
+          material: variant.material.trim(),
+          consumption: Number(variant.consumption || 0),
+          unit: variant.unit.trim() || 'unidade',
+          unitCost: Number(variant.unitCost || 0),
+          additionalCost: 0
+        };
+      });
+      if (normalizedVariants.some((variant) => !variant.material || !variant.unit || !(variant.width > 0) || !(variant.height > 0) || !(variant.consumption > 0) || !Number.isFinite(variant.unitCost) || !(variant.unitCost > 0))) {
+        setModalError('Informe largura, altura, material, consumo e custo válidos para os tamanhos P, M e G.');
+        setIsSaving(false);
+        return;
       }
+      const isLargeFormat = category.toLowerCase().includes('banner') || category.toLowerCase().includes('comunica');
+      const requirements = { ...(selectedService?.requirements || {}) };
+      delete requirements.largura;
+      delete requirements.altura;
+      requirements.variacao = { label: 'Tamanho / formato', type: 'select', options: normalizedVariants.map((variant) => variant.name), default: normalizedVariants[0].name, required: true };
+      if (!selectedService) {
+        requirements.quantidade = {
+          label: isLargeFormat ? 'Quantidade de peças' : 'Quantidade',
+          type: 'select',
+          options: isLargeFormat ? ['1', '2', '3', '5', '10'] : ['100', '250', '500', '1000'],
+          default: isLargeFormat ? '1' : '500'
+        };
+        requirements.uploadArte = { label: 'Arquivo de Arte', type: 'file', required: true };
+      }
+      const referenceText = String(unit).match(/^\s*([\d.]+)/)?.[1] || '1';
+      const referenceQuantity = Math.max(1, Number(referenceText.replace(/\./g, '')) || 1);
+      const markup = 1 + Number(settings?.markupPercentage ?? 45) / 100;
+      const sizeP = normalizedVariants.find((variant) => variant.name === 'P');
+      const calculatedPPrice = (sizeP.consumption * sizeP.unitCost + sizeP.additionalCost) * referenceQuantity * markup;
+      const payload = {
+        name, category, description, priceFrom: Number(calculatedPPrice.toFixed(2)), unit,
+        deliveryDays: Number(deliveryDays), image, popular, badge: badge.trim() || null,
+        requirements, pricing: { variants: normalizedVariants }
+      };
+      if (selectedService) await updateService(selectedService.id, payload);
+      else await addService(payload);
       setIsServiceModalOpen(false);
     } catch (error) {
       setModalError(error.message || 'Erro ao salvar serviço.');
@@ -139,6 +155,7 @@ export function AdminServicos() {
   };
 
   const handleToggleRequirementRequired = (key) => {
+    if (key === 'variacao') return;
     setCurrentRequirements(prev => ({
       ...prev,
       [key]: {
@@ -149,6 +166,7 @@ export function AdminServicos() {
   };
 
   const handleRemoveRequirement = (key) => {
+    if (key === 'variacao') return;
     setCurrentRequirements(prev => {
       const copy = { ...prev };
       delete copy[key];
@@ -255,9 +273,9 @@ export function AdminServicos() {
 
                 {/* Price & Turnaround */}
                 <div className="mt-3 flex items-center justify-between text-xs py-2 border-y border-gray-100">
-                  <span className="text-gray-500">A partir de:</span>
+                  <span className="text-gray-500">Preço do tamanho P:</span>
                   <span className="font-bold text-emerald-700">
-                    {formatCurrency(service.priceFrom)} / {service.unit}
+                    Tamanho P: {formatCurrency(service.priceFrom)} / {service.unit}
                   </span>
                 </div>
 
@@ -341,10 +359,19 @@ export function AdminServicos() {
               </label>
               <select
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
+                onChange={(e) => {
+                  const nextCategory = e.target.value;
+                  setCategory(nextCategory);
+                  if (!selectedService) {
+                    setUnit(nextCategory === 'Banners & Lonas' || nextCategory === 'Comunicação Visual' ? '1 unidade' : '500 unidades');
+                  }
+                }}
                 className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                required
               >
+                <option value="" disabled>Selecione uma categoria</option>
                 <option value="Cartão de Visita">Cartão de Visita</option>
+                <option value="Banners & Lonas">Banners & Lonas</option>
                 <option value="Comunicação Visual">Comunicação Visual</option>
                 <option value="Adesivos & Rótulos">Adesivos & Rótulos</option>
                 <option value="Brindes & Copos">Brindes & Copos</option>
@@ -370,34 +397,18 @@ export function AdminServicos() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">
-                Preço Base (A partir de R$)
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                value={priceFrom}
-                onChange={(e) => setPriceFrom(e.target.value)}
-                className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">
-                Unidade / Tiragem de Referência
-              </label>
-              <input
-                type="text"
-                value={unit}
-                onChange={(e) => setUnit(e.target.value)}
-                placeholder="Ex: 500 unidades, 1 kit"
-                className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
-                required
-              />
-            </div>
+          <div>
+            <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">
+              Unidade / Tiragem de Referência
+            </label>
+            <input
+              type="text"
+              value={unit}
+              onChange={(e) => setUnit(e.target.value)}
+              placeholder="Ex: 500 unidades, 1 kit"
+              className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+              required
+            />
           </div>
 
           <div>
@@ -423,6 +434,37 @@ export function AdminServicos() {
               onChange={(e) => setImage(e.target.value)}
               className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
             />
+          </div>
+
+          <div className="rounded-2xl border border-cyan-200 bg-cyan-50/50 p-4 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-gray-900">Tamanhos e custos deste serviço</h3>
+                <p className="text-[11px] text-gray-600 mt-1">Defina as opções que o cliente poderá escolher e o material consumido em cada uma.</p>
+              </div>
+              <span className="text-[11px] font-bold text-cyan-900">O preço exibido no catálogo é calculado pelo tamanho P.</span>
+            </div>
+            <div className="space-y-3">
+              {variants.map((variant, index) => (
+                <div key={variant.name} className="rounded-xl border border-gray-200 bg-white p-3 space-y-3">
+                  <div className="flex justify-between items-center">
+                    <span className="font-black text-lg text-brand-navy">Tamanho {variant.name}</span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {[
+                      ['width', 'Largura (cm)', 'number'], ['height', 'Altura (cm)', 'number'],
+                      ['material', 'Material / insumo', 'text'], ['consumption', 'Consumo por peça', 'number'], ['unit', 'Unidade do consumo', 'text'],
+                      ['unitCost', 'Custo por unidade (R$)', 'number']
+                    ].map(([field, label, type]) => (
+                      <label key={field} className="text-[10px] font-bold text-gray-600">{label}
+                        <input type={type} min={['width', 'height', 'consumption', 'unitCost'].includes(field) ? '0.01' : undefined} step={type === 'number' ? '0.01' : undefined} value={variant[field]} onChange={(event) => setVariants((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, [field]: event.target.value } : item))} className="mt-1 w-full px-2.5 py-2 rounded-lg border border-gray-200 bg-gray-50 text-xs" required />
+                      </label>
+                    ))}
+                  </div>
+                  <p className="text-[10px] text-gray-500">Custo direto calculado: <strong className="text-gray-800">{formatCurrency(Number(variant.consumption || 0) * Number(variant.unitCost || 0))}</strong> por peça, antes da margem.</p>
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
@@ -509,6 +551,7 @@ export function AdminServicos() {
                     type="checkbox"
                     checked={config.required !== false}
                     onChange={() => handleToggleRequirementRequired(key)}
+                    disabled={key === 'variacao'}
                     className="rounded text-brand-navy focus:ring-brand-cyan"
                   />
                   <div>
@@ -526,14 +569,14 @@ export function AdminServicos() {
                     {config.required !== false ? 'Obrigatório' : 'Opcional'}
                   </span>
 
-                  <button
+                  {key !== 'variacao' && <button
                     type="button"
                     onClick={() => handleRemoveRequirement(key)}
                     className="p-1 text-gray-400 hover:text-rose-600 transition"
                     title="Remover requisito"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  </button>}
                 </div>
               </div>
             ))}

@@ -22,7 +22,7 @@ export function ProductShowcase() {
     } else if (activeTab === 'destaques-insta') {
       return activeServices.filter(s => s.category === 'Brindes & Copos' || s.category === 'Adesivos & Rótulos');
     } else if (activeTab === 'comunicacao-visual') {
-      return activeServices.filter(s => s.category === 'Comunicação Visual');
+      return activeServices.filter(s => s.category === 'Banners & Lonas' || s.category === 'Comunicação Visual');
     } else if (activeTab === 'adesivos') {
       return activeServices.filter(s => s.category === 'Adesivos & Rótulos');
     }

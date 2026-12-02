@@ -96,7 +96,7 @@ export function GivNavbar() {
           </button>
           <button
             type="button"
-            onClick={() => handleNav('catalogo', { category: 'Comunicação Visual' })}
+            onClick={() => handleNav('catalogo', { category: 'Banners & Lonas' })}
             className="px-3 py-2 rounded-lg text-gray-300 hover:text-white hover:bg-white/5 transition whitespace-nowrap"
           >
             Banners & Fachadas
@@ -265,7 +265,7 @@ export function GivNavbar() {
         <button type="button" onClick={() => handleNav('meus-pedidos')} className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-white/10 font-semibold">Meus Pedidos</button>
         <button type="button" onClick={() => handleNav('catalogo', { category: 'Adesivos & Rótulos' })} className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-white/10">Adesivos & Lacres</button>
         <button type="button" onClick={() => handleNav('catalogo', { category: 'Brindes & Copos' })} className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-white/10 text-pink-300 font-semibold">Copos & Brindes</button>
-        <button type="button" onClick={() => handleNav('catalogo', { category: 'Comunicação Visual' })} className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-white/10">Banners & Fachadas</button>
+        <button type="button" onClick={() => handleNav('catalogo', { category: 'Banners & Lonas' })} className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-white/10">Banners & Fachadas</button>
         <button type="button" onClick={() => handleNav('catalogo', { category: 'Cartão de Visita' })} className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-white/10">Cartões de Visita</button>
       </>
     );
@@ -354,7 +354,7 @@ export function GivNavbar() {
                             >
                               <span>{service.name}</span>
                               <span className="text-[10px] text-gray-400 opacity-0 group-hover:opacity-100 transition">
-                                A partir de R$ {service.priceFrom.toFixed(2).replace('.', ',')}
+                                Tamanho P · R$ {service.priceFrom.toFixed(2).replace('.', ',')}
                               </span>
                             </button>
                           </li>

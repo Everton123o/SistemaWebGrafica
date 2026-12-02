@@ -59,7 +59,7 @@ export function ProductCard({ service }) {
         <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
           <div>
             <span className="text-[10px] text-gray-400 font-semibold block leading-none">
-              A partir de
+              Preço do tamanho P
             </span>
             <div className="flex items-baseline gap-1 mt-0.5">
               <span className="text-base sm:text-lg font-black text-emerald-700">

@@ -146,6 +146,11 @@ export function PedidosResponsavel() {
                         <span className="text-[10px] text-gray-400">
                           Qtd: {order.specs?.quantidade || '1'}
                         </span>
+                        {order.observations?.trim() && (
+                          <span className="mt-1 block max-w-[230px] truncate rounded bg-amber-50 px-1.5 py-1 text-[10px] text-amber-800" title={order.observations}>
+                            Observação: {order.observations}
+                          </span>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4">
