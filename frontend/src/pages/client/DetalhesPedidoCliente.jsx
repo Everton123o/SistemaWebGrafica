@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/useApp';
+import { useNavigation, useOrders, useToastActions } from '../../context/useApp';
 import { OrderStatusBadge, ArtStatusBadge } from '../../components/common/Badge';
 import { OrderTimeline } from '../../components/shared/OrderTimeline';
 import { FileUploadZone } from '../../components/shared/FileUploadZone';
@@ -15,7 +15,18 @@ import {
 } from 'lucide-react';
 
 export function DetalhesPedidoCliente() {
-  const { orders, selectedOrderId, navigateTo, submitClientCorrection, downloadArtwork, addToast, cancelOrder, requestPixPayment } = useApp();
+  const {
+    orders,
+    ordersLoading,
+    ordersError,
+    reloadOrders,
+    submitClientCorrection,
+    downloadArtwork,
+    cancelOrder,
+    requestPixPayment
+  } = useOrders();
+  const { selectedOrderId, navigateTo } = useNavigation();
+  const { addToast } = useToastActions();
 
   const order = orders.find(o => o.id === selectedOrderId) || orders[0];
 
@@ -25,6 +36,38 @@ export function DetalhesPedidoCliente() {
   const [isPaymentLoading, setIsPaymentLoading] = useState(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
+
+  if (ordersLoading) {
+    return (
+      <div role="status" className="p-8 text-center bg-white rounded-2xl border border-gray-200 text-sm text-gray-500">
+        Carregando detalhes do pedido...
+      </div>
+    );
+  }
+
+  if (ordersError) {
+    return (
+      <div role="alert" className="p-8 text-center bg-white rounded-2xl border border-rose-200 space-y-3">
+        <p className="text-sm font-bold text-rose-700">{ordersError}</p>
+        <div className="flex items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={reloadOrders}
+            className="px-4 py-2 bg-brand-navy text-white rounded-xl text-xs font-bold"
+          >
+            Tentar novamente
+          </button>
+          <button
+            type="button"
+            onClick={() => navigateTo('meus-pedidos')}
+            className="px-4 py-2 bg-gray-100 text-gray-700 rounded-xl text-xs font-bold"
+          >
+            Voltar para meus pedidos
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!order) {
     return (

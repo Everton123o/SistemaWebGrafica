@@ -1,5 +1,5 @@
 import React from 'react';
-import { useApp } from '../../context/useApp';
+import { useAdmin, useCatalog, useNavigation, useOrders } from '../../context/useApp';
 import { RevenueChart } from '../../components/admin/RevenueChart';
 import {
   Shield,
@@ -12,12 +12,31 @@ import {
 } from 'lucide-react';
 
 export function DashboardAdmin() {
-  const { orders, clients, services, settings, navigateTo } = useApp();
+  const { orders, ordersLoading, ordersError, reloadOrders } = useOrders();
+  const { clients, clientsLoading, clientsError, reloadClients } = useAdmin();
+  const {
+    services,
+    servicesLoading,
+    servicesError,
+    reloadServices,
+    settings,
+    settingsLoaded,
+    settingsError,
+    reloadSettings
+  } = useCatalog();
+  const { navigateTo } = useNavigation();
 
   const totalBilling = orders.reduce((acc, o) => acc + (Number(o.totalValue) || 0), 0);
   const activeOrders = orders.filter(o => o.status !== 'FINALIZADO');
   const finishedOrders = orders.filter(o => o.status === 'FINALIZADO');
   const activeServicesCount = services.filter(s => !s.inactive).length;
+  const isLoadingAny = ordersLoading || clientsLoading || servicesLoading || !settingsLoaded;
+  const failedResources = [
+    ordersError && { label: 'pedidos', retry: reloadOrders },
+    clientsError && { label: 'clientes', retry: reloadClients },
+    servicesError && { label: 'serviços', retry: reloadServices },
+    settingsError && { label: 'configurações', retry: reloadSettings }
+  ].filter(Boolean);
 
   return (
     <div className="space-y-6">
@@ -48,10 +67,31 @@ export function DashboardAdmin() {
         </div>
       </div>
 
+      {isLoadingAny && (
+        <div role="status" className="bg-white rounded-2xl border border-gray-200 px-4 py-3 text-xs text-gray-500">
+          Atualizando indicadores do painel...
+        </div>
+      )}
+
+      {failedResources.length > 0 && (
+        <div role="alert" className="bg-rose-50 border border-rose-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-700">
+          <span>
+            Falha ao carregar {failedResources.map(item => item.label).join(', ')}. Os indicadores podem estar incompletos.
+          </span>
+          <button
+            type="button"
+            onClick={() => failedResources.forEach(item => item.retry())}
+            className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold transition"
+          >
+            Recarregar
+          </button>
+        </div>
+      )}
+
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="sm:col-span-2 lg:col-span-2">
-          <RevenueChart orders={orders} total={totalBilling} markup={settings.markupPercentage} />
+          <RevenueChart orders={orders} total={totalBilling} markup={settings?.markupPercentage ?? null} />
         </div>
 
         {/* Pedidos em Andamento */}

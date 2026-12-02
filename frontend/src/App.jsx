@@ -1,6 +1,6 @@
 import React from 'react';
 import { AppProvider } from './context/AppContext';
-import { useApp } from './context/useApp';
+import { useAuth, useNavigation } from './context/useApp';
 import { GivTopBar } from './components/layout/GivTopBar';
 import { GivHeader } from './components/layout/GivHeader';
 import { GivNavbar } from './components/layout/GivNavbar';
@@ -33,7 +33,8 @@ import { AdminServicos } from './pages/admin/AdminServicos';
 import { AdminPrecos } from './pages/admin/AdminPrecos';
 
 function MainRouter() {
-  const { currentView, currentUser, authLoading, navigateTo, ROLE_HOME_VIEW } = useApp();
+  const { currentUser, authLoading } = useAuth();
+  const { currentView, navigateTo, ROLE_HOME_VIEW } = useNavigation();
   if (authLoading) return <div role="status" className="p-8 text-center">Verificando sessão...</div>;
   const publicViews = ['home', 'catalogo', 'login', 'cadastro'];
   if (!currentUser && !publicViews.includes(currentView)) {

@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "test": "node --test src/services/auth.test.js src/utils/brazilianFormats.test.js",
+    "test": "node --test src/services/auth.test.js src/utils/brazilianFormats.test.js src/context/contextRefs.test.js",
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/useApp';
+import { useAdmin, useOrders } from '../../context/useApp';
 import { Modal } from '../../components/common/Modal';
 import { OrderStatusBadge } from '../../components/common/Badge';
 import {
@@ -24,7 +24,8 @@ import {
 } from 'lucide-react';
 
 export function AdminClientes() {
-  const { clients, clientsLoading, clientsError, orders, addClient, updateClient } = useApp();
+  const { clients, clientsLoading, clientsError, reloadClients, addClient, updateClient } = useAdmin();
+  const { orders } = useOrders();
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
@@ -181,11 +182,29 @@ export function AdminClientes() {
           </span>
         </div>
 
-        {clientsLoading && <p className="mt-3 text-xs text-gray-500">Carregando clientes do banco de dados...</p>}
-        {clientsError && <p role="alert" className="mt-3 text-xs text-rose-600">Não foi possível carregar os clientes: {clientsError}</p>}
+        {clientsLoading && <p role="status" className="mt-3 text-xs text-gray-500">Carregando clientes do banco de dados...</p>}
+        {clientsError && (
+          <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-600">
+            <span>Não foi possível carregar os clientes: {clientsError}</span>
+            <button
+              type="button"
+              onClick={reloadClients}
+              className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold transition"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Clients Cards Grid */}
+      {!clientsLoading && !clientsError && filtered.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-gray-200 p-8 text-center text-xs text-gray-500">
+          {clients.length === 0
+            ? 'Nenhum cliente cadastrado ainda.'
+            : 'Nenhum cliente encontrado para a busca informada.'}
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filtered.map((client) => (
           <div
@@ -248,6 +267,7 @@ export function AdminClientes() {
           </div>
         ))}
       </div>
+      )}
 
       {/* Client Modal Form */}
       <Modal

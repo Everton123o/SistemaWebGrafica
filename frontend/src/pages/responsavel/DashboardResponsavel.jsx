@@ -1,5 +1,5 @@
 import React from 'react';
-import { useApp } from '../../context/useApp';
+import { useNavigation, useOrders } from '../../context/useApp';
 import { formatCurrency } from '../../utils/brazilianFormats';
 import {
   Wrench,
@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 
 export function DashboardResponsavel() {
-  const { orders, navigateTo } = useApp();
+  const { orders, ordersLoading, ordersError, reloadOrders } = useOrders();
+  const { navigateTo } = useNavigation();
 
   const emAnalise = orders.filter(o => o.status === 'EM_ANALISE');
   const aguardandoCorrecao = orders.filter(o => o.status === 'AGUARDANDO_CORRECAO');
@@ -47,6 +48,25 @@ export function DashboardResponsavel() {
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>
+
+      {ordersLoading && (
+        <div role="status" className="bg-white rounded-2xl border border-gray-200 px-4 py-3 text-xs text-gray-500">
+          Carregando fila de pedidos do servidor...
+        </div>
+      )}
+
+      {ordersError && (
+        <div role="alert" className="bg-rose-50 border border-rose-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-700">
+          <span>Não foi possível carregar os pedidos: {ordersError}</span>
+          <button
+            type="button"
+            onClick={reloadOrders}
+            className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold transition"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">

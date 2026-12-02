@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/useApp';
+import { useNavigation, useOrders, useToastActions } from '../../context/useApp';
 import { formatCurrency } from '../../utils/brazilianFormats';
 import { Modal } from '../../components/common/Modal';
 import { ShoppingCart, Trash2, ArrowRight, ArrowLeft, MapPin, LoaderCircle } from 'lucide-react';
 
 export function Carrinho() {
-  const { cart, removeFromCart, clearCart, createOrder, navigateTo, addToast } = useApp();
+  const { cart, removeFromCart, clearCart, createOrder } = useOrders();
+  const { navigateTo } = useNavigation();
+  const { addToast } = useToastActions();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 

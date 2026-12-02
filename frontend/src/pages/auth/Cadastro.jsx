@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/useApp';
+import { useAuth, useNavigation } from '../../context/useApp';
 import { AuthLayout } from '../../components/auth/AuthLayout';
 import { ChevronsLeft, Eye, EyeOff, LoaderCircle, CircleAlert, Check, Pencil } from 'lucide-react';
 import {
@@ -111,7 +111,8 @@ function SummarySection({ title, onEdit, rows }) {
 }
 
 export function Cadastro() {
-  const { register, navigateTo } = useApp();
+  const { register } = useAuth();
+  const { navigateTo } = useNavigation();
 
   const [step, setStep] = useState(0);
   const [form, setForm] = useState(INITIAL_FORM);

@@ -1,20 +1,31 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/useApp';
+import { useNavigation, useOrders } from '../../context/useApp';
 import { OrderStatusBadge } from '../../components/common/Badge';
 import { Search, Eye, AlertTriangle, FileText } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../utils/brazilianFormats';
 
 export function PedidosResponsavel() {
-  const { orders, navigateTo, respOrderFilter: statusFilter, setRespOrderFilter: setStatusFilter } = useApp();
+  const {
+    orders,
+    ordersLoading,
+    ordersError,
+    reloadOrders
+  } = useOrders();
+  const {
+    navigateTo,
+    respOrderFilter: statusFilter,
+    setRespOrderFilter: setStatusFilter
+  } = useNavigation();
   const [searchTerm, setSearchTerm] = useState('');
   const [onlyWithPendencies, setOnlyWithPendencies] = useState(false);
 
+  const normalizedSearch = searchTerm.toLowerCase();
   const filtered = orders.filter(order => {
     const matchesStatus = statusFilter === 'TODOS' || order.status === statusFilter;
-    const matchesSearch = order.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          order.clientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          order.clientCompany.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          order.serviceName.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = String(order.id || '').toLowerCase().includes(normalizedSearch) ||
+                          String(order.clientName || '').toLowerCase().includes(normalizedSearch) ||
+                          String(order.clientCompany || '').toLowerCase().includes(normalizedSearch) ||
+                          String(order.serviceName || '').toLowerCase().includes(normalizedSearch);
     const matchesPendencies = !onlyWithPendencies || order.status === 'AGUARDANDO_CORRECAO';
     return matchesStatus && matchesSearch && matchesPendencies;
   });
@@ -109,7 +120,28 @@ export function PedidosResponsavel() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {filtered.length > 0 ? (
+              {ordersLoading ? (
+                <tr>
+                  <td colSpan={7} className="py-10 px-4 text-center text-gray-500">
+                    <span role="status">Carregando fila de pedidos...</span>
+                  </td>
+                </tr>
+              ) : ordersError ? (
+                <tr>
+                  <td colSpan={7} className="py-10 px-4 text-center">
+                    <div role="alert" className="space-y-2">
+                      <p className="text-rose-700 font-bold">{ordersError}</p>
+                      <button
+                        type="button"
+                        onClick={reloadOrders}
+                        className="px-4 py-2 rounded-xl bg-brand-navy text-white text-xs font-bold"
+                      >
+                        Tentar novamente
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ) : filtered.length > 0 ? (
                 filtered.map(order => {
                   const latestArt = order.artVersions[order.artVersions.length - 1];
                   const hasPending = order.status === 'AGUARDANDO_CORRECAO';

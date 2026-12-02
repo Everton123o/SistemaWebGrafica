@@ -1,9 +1,10 @@
 import React from 'react';
 import { MessageCircle, Mail, MapPin, ChevronRight } from 'lucide-react';
-import { useApp } from '../../context/useApp';
+import { useAuth, useNavigation } from '../../context/useApp';
 
 export function GivFooter() {
-  const { currentRole, navigateTo } = useApp();
+  const { currentRole } = useAuth();
+  const { navigateTo } = useNavigation();
 
   const quickLinks =
     currentRole === 'ADMINISTRADOR'

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/useApp';
+import { useAuth, useCatalog, useNavigation, useOrders } from '../../context/useApp';
 import {
   Menu,
   X,
@@ -18,7 +18,10 @@ import {
 } from 'lucide-react';
 
 export function GivNavbar() {
-  const { currentRole, currentView, navigateTo, services, orders } = useApp();
+  const { currentRole } = useAuth();
+  const { currentView, navigateTo } = useNavigation();
+  const { services, servicesLoading, servicesError, reloadServices } = useCatalog();
+  const { orders } = useOrders();
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -336,6 +339,26 @@ export function GivNavbar() {
                 </span>
               </div>
 
+              {servicesLoading ? (
+                <p role="status" className="text-xs text-gray-500 py-4 text-center">
+                  Carregando departamentos e serviços...
+                </p>
+              ) : servicesError ? (
+                <div role="alert" className="py-4 text-center space-y-2">
+                  <p className="text-xs font-semibold text-rose-700">{servicesError}</p>
+                  <button
+                    type="button"
+                    onClick={reloadServices}
+                    className="px-3 py-1.5 rounded-lg bg-brand-navy text-white text-xs font-bold"
+                  >
+                    Tentar novamente
+                  </button>
+                </div>
+              ) : categories.length === 0 ? (
+                <p className="text-xs text-gray-500 py-4 text-center">
+                  Nenhum serviço ativo cadastrado no momento.
+                </p>
+              ) : (
               <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
                 {categories.map((category) => {
                   const catServices = activeServices.filter(s => s.category === category);
@@ -364,6 +387,7 @@ export function GivNavbar() {
                   );
                 })}
               </div>
+              )}
             </div>
           </div>
         </>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { useApp } from '../../context/useApp';
+import { useNavigation, useOrders } from '../../context/useApp';
 import { OrderStatusBadge } from '../../components/common/Badge';
 import {
   Layers,
@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 
 export function ProducaoResponsavel() {
-  const { orders, advanceProductionStage, navigateTo } = useApp();
+  const { orders, ordersLoading, ordersError, reloadOrders, advanceProductionStage } = useOrders();
+  const { navigateTo } = useNavigation();
 
   const productionStages = [
     {
@@ -77,6 +78,25 @@ export function ProducaoResponsavel() {
           </div>
         </div>
       </div>
+
+      {ordersLoading && (
+        <div role="status" className="bg-white rounded-2xl border border-gray-200 px-4 py-3 text-xs text-gray-500">
+          Carregando pedidos em produção...
+        </div>
+      )}
+
+      {ordersError && (
+        <div role="alert" className="bg-rose-50 border border-rose-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-700">
+          <span>Não foi possível carregar os pedidos de produção: {ordersError}</span>
+          <button
+            type="button"
+            onClick={reloadOrders}
+            className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold transition"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      )}
 
       {/* Production Stages Kanban Columns */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/useApp';
+import { useAuth, useNavigation } from '../../context/useApp';
 import { AuthLayout } from '../../components/auth/AuthLayout';
 import {
   Mail,
@@ -59,7 +59,8 @@ function ErrorMessage({ message }) {
 }
 
 export function Login() {
-  const { login, navigateTo } = useApp();
+  const { login } = useAuth();
+  const { navigateTo } = useNavigation();
 
   // 'login' | 'recover'
   const [mode, setMode] = useState('login');

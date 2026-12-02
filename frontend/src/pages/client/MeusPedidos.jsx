@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/useApp';
+import { useNavigation, useOrders } from '../../context/useApp';
 import { OrderStatusBadge } from '../../components/common/Badge';
 import { formatCurrency, formatDate } from '../../utils/brazilianFormats';
 import { Package, AlertTriangle, ArrowRight, Search } from 'lucide-react';
 
 export function MeusPedidos() {
-  const { orders, navigateTo } = useApp();
+  const { orders, ordersLoading, ordersError, reloadOrders } = useOrders();
+  const { navigateTo } = useNavigation();
   const [filterStatus, setFilterStatus] = useState('TODOS');
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -107,7 +108,22 @@ export function MeusPedidos() {
 
       {/* Orders List / Cards */}
       <div className="space-y-4">
-        {filteredOrders.length > 0 ? (
+        {ordersLoading ? (
+          <div role="status" className="bg-white rounded-2xl border border-gray-200 p-12 text-center text-xs text-gray-500">
+            Carregando seus pedidos...
+          </div>
+        ) : ordersError ? (
+          <div role="alert" className="bg-white rounded-2xl border border-rose-200 p-12 text-center space-y-3">
+            <p className="text-sm font-bold text-rose-700">{ordersError}</p>
+            <button
+              type="button"
+              onClick={reloadOrders}
+              className="px-4 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark text-white text-xs font-bold transition"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        ) : filteredOrders.length > 0 ? (
           filteredOrders.map(order => {
             const hasCorrection = order.status === 'AGUARDANDO_CORRECAO';
             const artVersions = order.artVersions || [];

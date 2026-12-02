@@ -100,20 +100,29 @@ E) Oxlint (oxlint ^1.81.0)
 F) Node.js Test Runner (`node --test`)
    - Para que serve: Execução de testes unitários nativos do Node.js sem
      instalar frameworks externos de teste.
-   - O que está sendo usado: `npm test` executa `node --test src/services/auth.test.js`,
+   - O que está sendo usado: `npm test` executa
+     `node --test src/services/auth.test.js src/utils/brazilianFormats.test.js src/context/contextRefs.test.js`,
      validando login, restauração de sessão, tratamento de 401/rede, mapeamento
-     de papéis e limpeza de tokens.
+     de papéis, limpeza de tokens, helpers puros de contexto e utilitários de
+     formatação/validação brasileira (moeda BRL, datas, máscaras e dígitos
+     verificadores de CPF/CNPJ).
    - Por que `node --test` e não Jest?
      * Jest exige configuração extra (Babel/ESM) para rodar módulos ES modernos.
-       O runner nativo do Node 24 funciona direto com zero dependências extras.
+       O runner nativo do Node funciona direto com zero dependências extras.
        (Para testar componentes visuais no futuro, o próximo passo natural é
        Vitest + React Testing Library.)
 
 G) Fetch API Nativa + AbortSignal (sem Axios)
    - Para que serve: Comunicação HTTP com a API FastAPI em src/services/auth.js.
-   - O que está sendo usado: Função central `apiRequest` usando `fetch` nativo,
-     `credentials: 'include'` (envio automático de cookies HttpOnly) e
-     `AbortSignal.timeout(15000)` (timeout de 15 segundos).
+   - O que está sendo usado:
+     * `apiRequest` para chamadas JSON usando `fetch` nativo,
+       `credentials: 'include'` (envio automático de cookies HttpOnly) e
+       `AbortSignal.timeout(15000)` (timeout de 15 segundos).
+     * `artworkApi` para upload (`multipart/form-data` com `FormData`) e
+       download (`Blob`) de arquivos de arte com timeout estendido de 10 minutos.
+     * Base configurável via `VITE_API_URL` (padrão `/api`, atendido pelo proxy
+       do Vite em dev e pelos rewrites do `vercel.json` em produção), com
+       suporte ao cabeçalho `ngrok-skip-browser-warning` quando aplicável.
    - Por que Fetch nativo e não Axios?
      * Navegadores modernos já possuem `fetch` e `AbortSignal.timeout` nativos,
        evitando dependência externa adicional para algo que uma função wrapper
@@ -147,53 +156,80 @@ responsabilidade dentro de `frontend/src/`:
    ├── App.jsx           -> Composição global (AppProvider + MainRouter + Layout)
    ├── index.css         -> Diretivas Tailwind e estilos globais
    ├── context/
-   │    └── AppContext.jsx -> Estado global da aplicação, sessão e ações de negócio
+   │    ├── AppContext.jsx        -> Compositor de topo (`AppProvider`) que
+   │    │                            encadeia os 6 providers especializados
+   │    ├── ToastContext.jsx      -> Estado e ações imutáveis de toasts
+   │    ├── NavigationContext.jsx -> View atual, sincronização de hash e filtros
+   │    ├── AuthContext.jsx       -> Sessão, papel ativo, `sessionVersion` e expiração
+   │    ├── CatalogContext.jsx    -> Catálogo de serviços e configurações
+   │    ├── OrderContext.jsx      -> Pedidos, upload/download de artes, PIX e carrinho
+   │    ├── AdminContext.jsx      -> Usuários e clientes administrativos
+   │    ├── contextRefs.js        -> Referências `createContext` e helpers puros
+   │    ├── contextRefs.test.js   -> Testes unitários dos helpers e módulos de contexto
+   │    └── useApp.js             -> Hooks especializados (`useToast`, `useToastActions`,
+   │                                 `useNavigation`, `useAuth`, `useCatalog`,
+   │                                 `useOrders`, `useAdmin`) e agregador `useApp`
    ├── services/
-   │    ├── auth.js        -> Cliente HTTP, proteção CSRF e Mappers de DTOs da API
+   │    ├── auth.js        -> Cliente HTTP (`authApi`, `clientApi`, `userApi`,
+   │    │                     `serviceApi`, `orderApi`, `settingsApi`, `artworkApi`),
+   │    │                     proteção CSRF e Mappers de DTOs da API
    │    └── auth.test.js   -> Testes unitários da camada de serviço/autenticação
    ├── pages/            -> Telas completas divididas por perfil (auth, client,
    │                        responsavel, admin)
    ├── components/       -> Blocos reutilizáveis divididos por domínio:
-   │    ├── layout/        -> TopBar, Header, Navbar, Footer
-   │    ├── common/        -> Badge, Modal, Toast, RoleSwitcher
+   │    ├── layout/        -> GivTopBar, GivHeader, GivNavbar, GivFooter
+   │    ├── common/        -> Badge, Modal, Toast
    │    ├── shared/        -> FileUploadZone, OrderTimeline
-   │    ├── store/         -> HeroCarousel, ProductCard, ProductShowcase,
-   │    │                     PriceCalculatorWidget, CategoryMiniBanners, TrustSection
+   │    ├── store/         -> CategoryMiniBanners, HeroCarousel, ProductCard,
+   │    │                     ProductShowcase
    │    ├── auth/          -> AuthLayout
    │    └── admin/         -> RevenueChart
-   ├── utils/
-   │    └── brazilianFormats.js -> Máscaras e validações (CPF, CNPJ, CEP, telefone,
-   │                               e-mail, moeda BRL, datas)
-   └── data/
-        └── mockData.js  -> Massa de dados inicial/fallback (serviços, pedidos,
-                            usuários, clientes, configurações)
+   └── utils/
+        ├── brazilianFormats.js      -> Máscaras e validações (CPF, CNPJ, CEP,
+        │                               telefone, e-mail, moeda BRL, datas)
+        ├── brazilianFormats.test.js -> Testes unitários de formatação/validação
+        └── download.js              -> Helper `triggerBlobDownload` para download
+                                        de arquivos via Blob URL
 
 Fluxo de dados (Unidirecional):
-  Página/Componente -> chama ação do AppContext -> AppContext atualiza estado
-  e/ou chama service (`authApi`, `orderApi`, etc.) -> `apiRequest` envia HTTP
-  com cookie + header CSRF para `/api/...` -> Proxy do Vite encaminha para
-  FastAPI (`127.0.0.1:8000`) -> Resposta é convertida pelo Mapper -> Estado do
-  React re-renderiza a UI.
+  Página/Componente -> chama ação via hook especializado (`useAuth`, `useCatalog`,
+  `useOrders`, `useAdmin`, `useNavigation`, `useToastActions`) -> Provider
+  especializado atualiza estado e/ou chama service (`authApi`, `orderApi`,
+  `artworkApi`, `clientApi`, `serviceApi`, `userApi`, `settingsApi`) ->
+  `apiRequest` (ou `FormData`/Blob em `artworkApi`) envia HTTP com cookie +
+  header CSRF para `/api/...` (ou `VITE_API_URL`) -> Proxy do Vite (dev) ou
+  Vercel rewrites (prod) encaminha para FastAPI -> Resposta é convertida pelo
+  Mapper -> Estado do React re-renderiza apenas os assinantes daquele contexto.
 
-Roteamento (Estado vs URL):
-  - Atualmente, a navegação é controlada pelo estado `currentView` dentro do
-    `AppContext` e renderizada via `switch (currentView)` em `MainRouter`
+Roteamento (Estado + Hash URL):
+  - A navegação é controlada pelo estado `currentView` dentro do
+    `NavigationContext`, sincronizado com `window.location.hash`
+    (`getInitialView` + listener de `hashchange` + atualização de hash em
+    `navigateTo`) e renderizada via `switch (currentView)` em `MainRouter`
     (src/App.jsx), sem `react-router-dom`.
-  - Por que foi feito assim inicialmente: Simplicidade para prototipar um
-    sistema multi-perfil rápido sem configurar rotas aninhadas ou histórico.
-  - Limitação conhecida: Recarregar a página (F5) volta para a view inicial do
-    perfil (`ROLE_HOME_VIEW`), e não há URLs compartilháveis por página (ex.:
-    `/pedidos/123`). Migrar para `react-router-dom` é um próximo passo direto.
+  - Por que foi feito assim: Simplicidade para um sistema multi-perfil sem
+    configurar rotas aninhadas, já garantindo preservação da tela ao recarregar
+    (F5) e suporte aos botões Voltar/Avançar do navegador via hash (`#catalogo`,
+    `#meus-pedidos`, `#admin-dashboard`, etc.).
+  - Limitação conhecida: Não utiliza URLs limpas baseadas em History API
+    (ex.: `/pedidos/123` com parâmetros de rota dedicados). Migrar para
+    `react-router-dom` continua sendo uma evolução possível se o sistema
+    crescer em rotas parametrizadas.
 
 
 --------------------------------------------------------------------------------
 4. PADRÕES DE PROJETO (DESIGN PATTERNS) APLICADOS
 --------------------------------------------------------------------------------
 
-1) Provider / Context Pattern (`AppProvider` + hook `useApp`)
-   - Centraliza estado compartilhado (usuário logado, catálogo, pedidos,
-     carrinho, notificações toast e navegação) e evita "prop drilling" (passar
-     props por 5 níveis de componentes).
+1) Provider / Context Pattern Modular (`AppProvider` + hooks especializados)
+   - O antigo `AppContext` monolítico foi dividido em 6 contextos coesos e
+     encadeados sem ciclos (`ToastProvider` > `NavigationProvider` >
+     `AuthProvider` > `CatalogProvider` > `OrderProvider` > `AdminProvider`).
+   - Cada tela e componente consome apenas os hooks necessários (`useToast`,
+     `useToastActions`, `useNavigation`, `useAuth`, `useCatalog`, `useOrders`,
+     `useAdmin`), evitando "prop drilling" e reduzindo re-renderizações
+     desnecessárias (por exemplo, toasts têm contexto de ações imutáveis
+     separado do estado visual).
 
 2) Gateway / Service Layer (`src/services/auth.js`)
    - Todo acesso HTTP passa por `apiRequest()`, que encapsula base URL,
@@ -268,44 +304,46 @@ Roteamento (Estado vs URL):
    - Feedback não bloqueante via sistema de Toasts (`ToastContainer`).
 
 6) Higiene de Código e Testes:
-   - Linter estático (`oxlint`) garantindo regras de hooks do React.
-   - Testes automatizados da camada crítica de autenticação (`auth.test.js`).
+   - Linter estático (`oxlint`) garantindo regras de hooks do React e
+     separação de exports (`useApp.js`).
+   - Testes automatizados para a camada crítica de autenticação (`auth.test.js`)
+     e utilitários de formatação/validação (`brazilianFormats.test.js`).
 
 
 --------------------------------------------------------------------------------
 6. PONTOS DE ATENÇÃO E PRÓXIMOS PASSOS PARA DECISÃO
 --------------------------------------------------------------------------------
-Para evoluir o frontend com maturidade de produção, considere os seguintes
-passos por ordem de prioridade:
+O frontend já possui integração completa com a API para autenticação, catálogo
+de serviços, pedidos (incluindo cotação, correções, cancelamento e fluxo PIX),
+upload/download real de artes (`multipart/form-data` / `Blob`), clientes,
+usuários e configurações. Para evoluir com ainda mais maturidade, considere:
 
-  1) Roteamento real com URLs (`react-router-dom`)
-     - Permitir links diretos (deep linking), uso do botão Voltar/Avançar do
-       navegador e preservação da página atual ao atualizar com F5.
+  1) Roteamento com History API (`react-router-dom`)
+     - O sistema já preserva a view atual no F5 e suporta Voltar/Avançar via
+       hash URL (`#meus-pedidos`, etc.).
+     - Próximo passo (opcional): Migrar para `react-router-dom` caso haja
+       necessidade de URLs limpas com parâmetros dinâmicos (ex.: `/pedidos/:id`).
 
-  2) Eliminar dependência residual de `mockData.js` e `localStorage`
-     - Hoje o `AppContext.jsx` inicializa `orders`, `clients`, `users` e
-       `services` com dados de `mockData.js` caso a API ainda não tenha dados ou
-       esteja offline, além de persistir `services` e `settings` no
-       `localStorage`.
-     - Próximo passo: Garantir que todas as ações (como upload real de arquivos
-       de arte via multipart/form-data, aprovação/reprovação no painel do
-       responsável e configurações da gráfica) persistam 100% no backend.
+  2) Persistir o carrinho (`cart`) entre sessões
+     - `mockData.js` foi removido e todos os estados globais (`services`,
+       `orders`, `users`, `clients`, `settings`) iniciam vazios/não carregados
+       com placeholders de carregamento, estados vazios e alertas de erro com
+       botão de recarregamento (`reload*`).
+     - O `localStorage` não é usado para dados de negócio (apenas limpo na
+       inicialização/expiração).
+     - Próximo passo (opcional): Caso desejado, persistir o carrinho (`cart`)
+       no backend ou em armazenamento dedicado por usuário autenticado, já que
+       atualmente vive em memória da sessão.
 
-  3) Modularizar o `AppContext.jsx`
-     - Com ~678 linhas, o `AppContext` concentra autenticação, catálogo,
-       pedidos, carrinho, usuários, clientes e toasts. Dividir em contextos
-       menores (`AuthContext`, `OrderContext`, `ToastContext`) reduzirá
-       re-renderizações desnecessárias e facilitará manutenção.
-
-  4) Ampliar cobertura de testes e tipagem
+  3) Ampliar cobertura de testes e tipagem
      - Adicionar testes de componentes/fluxos com Vitest + React Testing
        Library (ex.: fluxo de Login, NovoPedido e Cadastro).
      - Avaliar adoção gradual de TypeScript (ou JSDoc tipado) para garantir
        contratos estritos entre mappers e componentes.
 
-  5) Build e Otimização (Code Splitting)
-     - Ao adicionar `react-router-dom`, usar `React.lazy` + `Suspense` para
-       carregar painéis de `admin` e `responsavel` sob demanda, mantendo o
-       carregamento inicial da loja ainda mais leve.
+  4) Build e Otimização (Code Splitting)
+     - Usar `React.lazy` + `Suspense` para carregar painéis de `admin` e
+       `responsavel` sob demanda, mantendo o carregamento inicial da loja
+       ainda mais leve.
 
 ================================================================================

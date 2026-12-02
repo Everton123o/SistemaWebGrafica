@@ -1,10 +1,19 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/useApp';
+import { useCatalog, useNavigation } from '../../context/useApp';
 import { ProductCard } from '../../components/store/ProductCard';
 import { Search, ArrowUpDown, Sparkles } from 'lucide-react';
 
 export function Catalogo() {
-  const { services, catalogCategory: selectedCategory, setCatalogCategory: setSelectedCategory } = useApp();
+  const {
+    services,
+    servicesLoading,
+    servicesError,
+    reloadServices
+  } = useCatalog();
+  const {
+    catalogCategory: selectedCategory,
+    setCatalogCategory: setSelectedCategory
+  } = useNavigation();
   const activeServices = services.filter(service => !service.inactive);
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState('destaque');
@@ -91,7 +100,22 @@ export function Catalogo() {
       </div>
 
       {/* Grid of Results */}
-      {filtered.length > 0 ? (
+      {servicesLoading ? (
+        <div role="status" className="bg-white rounded-2xl border border-gray-200 p-12 text-center text-xs text-gray-500">
+          Carregando catálogo de serviços...
+        </div>
+      ) : servicesError ? (
+        <div role="alert" className="bg-white rounded-2xl border border-rose-200 p-12 text-center space-y-3">
+          <p className="text-sm font-bold text-rose-700">{servicesError}</p>
+          <button
+            type="button"
+            onClick={reloadServices}
+            className="px-4 py-2 bg-brand-navy hover:bg-brand-dark text-white text-xs font-bold rounded-xl transition"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      ) : filtered.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {filtered.map((service) => (
             <ProductCard key={service.id} service={service} />

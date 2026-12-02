@@ -1,5 +1,5 @@
 import React from 'react';
-import { useApp } from '../../context/useApp';
+import { useCatalog, useNavigation } from '../../context/useApp';
 import {
   CreditCard,
   FileSpreadsheet,
@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 
 export function CategoryMiniBanners() {
-  const { services, navigateTo } = useApp();
+  const { services } = useCatalog();
+  const { navigateTo } = useNavigation();
   const activeServices = services.filter(s => !s.inactive);
 
   const categories = [

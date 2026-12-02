@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/useApp';
+import { useCatalog, useNavigation } from '../../context/useApp';
 import { ProductCard } from './ProductCard';
 import { Flame, Sparkles, Trophy, Heart, ArrowRight } from 'lucide-react';
 
 export function ProductShowcase() {
-  const { services, navigateTo } = useApp();
+  const { services, servicesLoading, servicesError, reloadServices } = useCatalog();
+  const { navigateTo } = useNavigation();
   const activeServices = services.filter(service => !service.inactive);
   const [activeTab, setActiveTab] = useState('mais-vendidos');
 
@@ -69,7 +70,22 @@ export function ProductShowcase() {
       </div>
 
       {/* Grid of Products */}
-      {displayedServices.length > 0 ? (
+      {servicesLoading ? (
+        <div role="status" className="bg-white rounded-2xl border border-gray-200 p-8 text-center text-xs text-gray-500">
+          Carregando produtos em destaque...
+        </div>
+      ) : servicesError ? (
+        <div role="alert" className="bg-white rounded-2xl border border-rose-200 p-8 text-center space-y-3">
+          <p className="text-sm font-bold text-rose-700">{servicesError}</p>
+          <button
+            type="button"
+            onClick={reloadServices}
+            className="px-4 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark text-white text-xs font-bold transition"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      ) : displayedServices.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {displayedServices.map((service) => (
             <ProductCard key={service.id} service={service} />

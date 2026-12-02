@@ -1,17 +1,12 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/useApp';
+import { useAuth, useCatalog, useNavigation, useOrders } from '../../context/useApp';
 import { Search, ShoppingCart, MessageCircle, User, Package, LogOut, X } from 'lucide-react';
 
 export function GivHeader() {
-  const {
-    currentRole,
-    navigateTo,
-    services,
-    orders,
-    cart,
-    currentUser,
-    logout
-  } = useApp();
+  const { currentRole, currentUser, logout } = useAuth();
+  const { navigateTo } = useNavigation();
+  const { services } = useCatalog();
+  const { orders, cart } = useOrders();
 
   const [localSearch, setLocalSearch] = useState('');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
