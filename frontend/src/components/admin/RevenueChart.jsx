@@ -65,7 +65,7 @@ function makeCurve(points) {
   }).join(' ');
 }
 
-export function RevenueChart({ orders = [], total = 0, markup = 0 }) {
+export function RevenueChart({ orders = [], total = 0, markup = null }) {
   const [periodId, setPeriodId] = useState('30d');
   const [scrubIndex, setScrubIndex] = useState(null);
   const period = PERIODS.find((item) => item.id === periodId) ?? PERIODS[1];
@@ -139,7 +139,9 @@ export function RevenueChart({ orders = [], total = 0, markup = 0 }) {
         <div>
           <p id="revenue-title" className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Faturamento Total</p>
           <p className="mt-1 text-2xl font-black tabular-nums text-gray-900">{formatMoney(total)}</p>
-          <p className="mt-1 text-[11px] font-semibold text-emerald-700">Margem média: {markup}%</p>
+          <p className="mt-1 text-[11px] font-semibold text-emerald-700">
+            {markup === null || markup === undefined ? 'Margem média: —' : `Margem média: ${markup}%`}
+          </p>
         </div>
         <div className="flex items-center gap-1.5 rounded-xl bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-700">
           <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />

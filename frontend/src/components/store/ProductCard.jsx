@@ -1,10 +1,10 @@
 import React from 'react';
 import { Clock, ArrowRight } from 'lucide-react';
-import { useApp } from '../../context/useApp';
+import { useNavigation } from '../../context/useApp';
 import { formatCurrency } from '../../utils/brazilianFormats';
 
 export function ProductCard({ service }) {
-  const { navigateTo } = useApp();
+  const { navigateTo } = useNavigation();
 
   return (
     <div className="group flex flex-col bg-white rounded-2xl border border-gray-200/90 hover:border-brand-cyan/60 shadow-sm hover:shadow-card-hover transition-all duration-300 overflow-hidden transform hover:-translate-y-1">

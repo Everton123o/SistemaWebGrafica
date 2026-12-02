@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
-import { useApp } from '../../context/useApp';
+import { useCatalog, useNavigation } from '../../context/useApp';
 import fotosImage from '../../assets/banner-fotos.jpg';
 import calendariosImage from '../../assets/banner-calendarios.jpg';
 import impressoraImage from '../../assets/banner-impressora.jpg';
 import marcadoresImage from '../../assets/banner-marcadores.jpg';
 
 export function HeroCarousel() {
-  const { services, navigateTo } = useApp();
+  const { services } = useCatalog();
+  const { navigateTo } = useNavigation();
   const [currentSlide, setCurrentSlide] = useState(0);
 
   const activeServices = services.filter(s => !s.inactive);

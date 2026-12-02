@@ -1,9 +1,9 @@
 import React from 'react';
-import { useApp } from '../../context/useApp';
+import { useToast } from '../../context/useApp';
 import { CheckCircle2, AlertCircle, Info, XCircle, X } from 'lucide-react';
 
 export function ToastContainer() {
-  const { toasts, removeToast } = useApp();
+  const { toasts, removeToast } = useToast();
 
   if (!toasts.length) return null;
 

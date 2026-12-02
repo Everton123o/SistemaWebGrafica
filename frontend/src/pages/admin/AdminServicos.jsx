@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/useApp';
+import { useCatalog } from '../../context/useApp';
 import { Modal } from '../../components/common/Modal';
 import { formatCurrency } from '../../utils/brazilianFormats';
 import {
@@ -16,12 +16,15 @@ import {
 export function AdminServicos() {
   const {
     services,
+    servicesLoading,
+    servicesError,
+    reloadServices,
     settings,
     addService,
     updateService,
     toggleServiceStatus,
     updateServiceRequirements
-  } = useApp();
+  } = useCatalog();
 
   const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
   const [isRequirementsModalOpen, setIsRequirementsModalOpen] = useState(false);
@@ -240,96 +243,118 @@ export function AdminServicos() {
       </div>
 
       {/* Services List */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {services.map((service) => {
-          const isInactive = service.inactive;
-          const reqCount = Object.keys(service.requirements || {}).length;
+      {servicesLoading ? (
+        <div role="status" className="bg-white rounded-2xl border border-gray-200 p-8 text-center text-xs text-gray-500">
+          Carregando serviços do catálogo...
+        </div>
+      ) : servicesError ? (
+        <div role="alert" className="bg-white rounded-2xl border border-rose-200 p-8 text-center space-y-3">
+          <p className="text-xs font-bold text-rose-700">{servicesError}</p>
+          <button
+            type="button"
+            onClick={reloadServices}
+            className="px-4 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark text-white text-xs font-bold transition"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      ) : services.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-gray-200 p-8 text-center space-y-2">
+          <p className="text-sm font-bold text-gray-800">Nenhum serviço cadastrado ainda.</p>
+          <p className="text-xs text-gray-500">Clique em "Novo Serviço" para adicionar o primeiro item ao catálogo.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {services.map((service) => {
+            const isInactive = service.inactive;
+            const reqCount = Object.keys(service.requirements || {}).length;
 
-          return (
-            <div
-              key={service.id}
-              className={`bg-white rounded-2xl border p-5 shadow-sm transition flex flex-col justify-between ${
-                isInactive ? 'opacity-60 border-gray-200 bg-gray-50' : 'border-gray-200/90 hover:shadow-sm'
-              }`}
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-brand-navy bg-brand-navy/10 px-2 py-0.5 rounded-full">
-                    {service.category}
-                  </span>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    isInactive ? 'bg-gray-200 text-gray-600' : 'bg-emerald-100 text-emerald-800'
-                  }`}>
-                    {isInactive ? 'Inativo' : 'Ativo'}
-                  </span>
+            return (
+              <div
+                key={service.id}
+                className={`bg-white rounded-2xl border p-5 shadow-sm transition flex flex-col justify-between ${
+                  isInactive ? 'opacity-60 border-gray-200 bg-gray-50' : 'border-gray-200/90 hover:shadow-sm'
+                }`}
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-brand-navy bg-brand-navy/10 px-2 py-0.5 rounded-full">
+                      {service.category}
+                    </span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      isInactive ? 'bg-gray-200 text-gray-600' : 'bg-emerald-100 text-emerald-800'
+                    }`}>
+                      {isInactive ? 'Inativo' : 'Ativo'}
+                    </span>
+                  </div>
+
+                  <h3 className="font-bold text-sm text-gray-900 mt-2 leading-snug">
+                    {service.name}
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-1 line-clamp-2">
+                    {service.description}
+                  </p>
+
+                  {/* Price & Turnaround */}
+                  <div className="mt-3 flex items-center justify-between text-xs py-2 border-y border-gray-100">
+                    <span className="text-gray-500">Preço do tamanho P:</span>
+                    <span className="font-bold text-emerald-700">
+                      Tamanho P: {formatCurrency(service.priceFrom)} / {service.unit}
+                    </span>
+                  </div>
+
+                  {/* Requirements Summary Badge */}
+                  <div className="mt-2.5 flex items-center justify-between text-xs text-gray-600">
+                    <span className="flex items-center gap-1 font-semibold text-gray-700">
+                      <Sliders className="w-3.5 h-3.5 text-brand-cyan" />
+                      Requisitos configurados:
+                    </span>
+                    <span className="font-bold text-brand-navy bg-gray-100 px-2 py-0.5 rounded">
+                      {reqCount} campo(s)
+                    </span>
+                  </div>
                 </div>
 
-                <h3 className="font-bold text-sm text-gray-900 mt-2 leading-snug">
-                  {service.name}
-                </h3>
-                <p className="text-xs text-gray-500 mt-1 line-clamp-2">
-                  {service.description}
-                </p>
-
-                {/* Price & Turnaround */}
-                <div className="mt-3 flex items-center justify-between text-xs py-2 border-y border-gray-100">
-                  <span className="text-gray-500">Preço do tamanho P:</span>
-                  <span className="font-bold text-emerald-700">
-                    Tamanho P: {formatCurrency(service.priceFrom)} / {service.unit}
-                  </span>
-                </div>
-
-                {/* Requirements Summary Badge */}
-                <div className="mt-2.5 flex items-center justify-between text-xs text-gray-600">
-                  <span className="flex items-center gap-1 font-semibold text-gray-700">
-                    <Sliders className="w-3.5 h-3.5 text-brand-cyan" />
-                    Requisitos configurados:
-                  </span>
-                  <span className="font-bold text-brand-navy bg-gray-100 px-2 py-0.5 rounded">
-                    {reqCount} campo(s)
-                  </span>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleOpenRequirements(service)}
-                  className="px-3 py-1.5 rounded-xl bg-brand-navy/10 hover:bg-brand-navy hover:text-white text-brand-navy font-bold text-xs transition flex items-center gap-1.5"
-                  title="Configurar requisitos do formulário"
-                >
-                  <Sliders className="w-3.5 h-3.5" />
-                  <span>Configurar Requisitos</span>
-                </button>
-
-                <div className="flex items-center gap-1">
+                {/* Action Buttons */}
+                <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
                   <button
                     type="button"
-                    onClick={() => handleOpenEditService(service)}
-                    className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition"
-                    title="Editar informações do serviço"
+                    onClick={() => handleOpenRequirements(service)}
+                    className="px-3 py-1.5 rounded-xl bg-brand-navy/10 hover:bg-brand-navy hover:text-white text-brand-navy font-bold text-xs transition flex items-center gap-1.5"
+                    title="Configurar requisitos do formulário"
                   >
-                    <Edit2 className="w-3.5 h-3.5" />
+                    <Sliders className="w-3.5 h-3.5" />
+                    <span>Configurar Requisitos</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => toggleServiceStatus(service.id).catch(() => {})}
-                    className={`p-1.5 rounded-lg transition ${
-                      isInactive
-                        ? 'text-emerald-600 hover:bg-emerald-50'
-                        : 'text-gray-400 hover:text-rose-600 hover:bg-rose-50'
-                    }`}
-                    title={isInactive ? 'Ativar serviço' : 'Desativar serviço'}
-                  >
-                    <Power className="w-3.5 h-3.5" />
-                  </button>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEditService(service)}
+                      className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition"
+                      title="Editar informações do serviço"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleServiceStatus(service.id).catch(() => {})}
+                      className={`p-1.5 rounded-lg transition ${
+                        isInactive
+                          ? 'text-emerald-600 hover:bg-emerald-50'
+                          : 'text-gray-400 hover:text-rose-600 hover:bg-rose-50'
+                      }`}
+                      title={isInactive ? 'Ativar serviço' : 'Desativar serviço'}
+                    >
+                      <Power className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* MODAL 1: EDIT/CREATE SERVICE DETAILS */}
       <Modal

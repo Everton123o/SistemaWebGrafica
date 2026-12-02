@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useApp } from '../../context/useApp';
+import { useAuth, useCatalog, useNavigation, useOrders, useToastActions } from '../../context/useApp';
 import { orderApi } from '../../services/auth.js';
 import { FileUploadZone } from '../../components/shared/FileUploadZone';
 import { Modal } from '../../components/common/Modal';
@@ -14,7 +14,16 @@ import {
 } from 'lucide-react';
 
 export function NovoPedido() {
-  const { services, settings, selectedServiceId, currentUser, navigateTo, createOrder, addToCart, addToast } = useApp();
+  const {
+    services,
+    servicesLoading,
+    servicesError,
+    reloadServices
+  } = useCatalog();
+  const { createOrder, addToCart } = useOrders();
+  const { currentUser } = useAuth();
+  const { selectedServiceId, navigateTo } = useNavigation();
+  const { addToast } = useToastActions();
 
   const service = services.find(s => String(s.id) === String(selectedServiceId))
     || (!selectedServiceId ? services[0] : null);
@@ -129,6 +138,38 @@ export function NovoPedido() {
   const quoteError = quantityError || (!quoteLoading ? quote.error : '');
   const totalCalculated = !quantityError && !quoteLoading && !quote.error && quote.price !== null ? quote.price : null;
   const canSubmitOrder = !isSubmitting && !quantityError && !quoteLoading && totalCalculated !== null;
+
+  if (servicesLoading) {
+    return (
+      <div role="status" className="max-w-2xl mx-auto bg-white rounded-2xl border border-gray-200 p-8 text-center text-sm text-gray-500">
+        Carregando serviço...
+      </div>
+    );
+  }
+
+  if (servicesError) {
+    return (
+      <div role="alert" className="max-w-2xl mx-auto bg-white rounded-2xl border border-rose-200 p-8 text-center space-y-4">
+        <p className="text-sm font-bold text-rose-700">{servicesError}</p>
+        <div className="flex items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={reloadServices}
+            className="px-5 py-2.5 rounded-xl bg-brand-navy text-white text-xs font-bold"
+          >
+            Tentar novamente
+          </button>
+          <button
+            type="button"
+            onClick={() => navigateTo('catalogo')}
+            className="px-5 py-2.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold"
+          >
+            Voltar para o catálogo
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!service) {
     return (

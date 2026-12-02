@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { Component, Suspense, lazy } from 'react';
 import { AppProvider } from './context/AppContext';
-import { useApp } from './context/useApp';
+import { useAuth, useNavigation } from './context/useApp';
 import { GivTopBar } from './components/layout/GivTopBar';
 import { GivHeader } from './components/layout/GivHeader';
 import { GivNavbar } from './components/layout/GivNavbar';
@@ -19,21 +19,57 @@ import { MeusPedidos } from './pages/client/MeusPedidos';
 import { DetalhesPedidoCliente } from './pages/client/DetalhesPedidoCliente';
 import { Carrinho } from './pages/client/Carrinho';
 
-// Responsável Pages
-import { DashboardResponsavel } from './pages/responsavel/DashboardResponsavel';
-import { PedidosResponsavel } from './pages/responsavel/PedidosResponsavel';
-import { AnalisePedido } from './pages/responsavel/AnalisePedido';
-import { ProducaoResponsavel } from './pages/responsavel/ProducaoResponsavel';
+const lazyNamed = (importer, exportName) =>
+  lazy(() => importer().then((mod) => ({ default: mod[exportName] })));
 
-// Admin Pages
-import { DashboardAdmin } from './pages/admin/DashboardAdmin';
-import { AdminUsuarios } from './pages/admin/AdminUsuarios';
-import { AdminClientes } from './pages/admin/AdminClientes';
-import { AdminServicos } from './pages/admin/AdminServicos';
-import { AdminPrecos } from './pages/admin/AdminPrecos';
+// Responsável Pages (carregadas sob demanda)
+const DashboardResponsavel = lazyNamed(() => import('./pages/responsavel/DashboardResponsavel'), 'DashboardResponsavel');
+const PedidosResponsavel = lazyNamed(() => import('./pages/responsavel/PedidosResponsavel'), 'PedidosResponsavel');
+const AnalisePedido = lazyNamed(() => import('./pages/responsavel/AnalisePedido'), 'AnalisePedido');
+const ProducaoResponsavel = lazyNamed(() => import('./pages/responsavel/ProducaoResponsavel'), 'ProducaoResponsavel');
+
+// Admin Pages (carregadas sob demanda)
+const DashboardAdmin = lazyNamed(() => import('./pages/admin/DashboardAdmin'), 'DashboardAdmin');
+const AdminUsuarios = lazyNamed(() => import('./pages/admin/AdminUsuarios'), 'AdminUsuarios');
+const AdminClientes = lazyNamed(() => import('./pages/admin/AdminClientes'), 'AdminClientes');
+const AdminServicos = lazyNamed(() => import('./pages/admin/AdminServicos'), 'AdminServicos');
+const AdminPrecos = lazyNamed(() => import('./pages/admin/AdminPrecos'), 'AdminPrecos');
+
+class LazyErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div role="alert" className="max-w-lg mx-auto my-12 bg-white rounded-2xl border border-rose-200 p-8 text-center shadow-sm space-y-4">
+          <h2 className="text-base font-black text-gray-900">Não foi possível carregar este painel</h2>
+          <p className="text-xs text-gray-600">
+            Verifique sua conexão com a internet e recarregue a página para tentar novamente.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-5 py-2.5 rounded-xl bg-brand-navy hover:bg-brand-dark text-white text-xs font-bold transition shadow-sm"
+          >
+            Recarregar página
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function MainRouter() {
-  const { currentView, currentUser, authLoading, navigateTo, ROLE_HOME_VIEW } = useApp();
+  const { currentUser, authLoading } = useAuth();
+  const { currentView, navigateTo, ROLE_HOME_VIEW } = useNavigation();
   if (authLoading) return <div role="status" className="p-8 text-center">Verificando sessão...</div>;
   const publicViews = ['home', 'catalogo', 'login', 'cadastro'];
   if (!currentUser && !publicViews.includes(currentView)) {
@@ -133,7 +169,17 @@ function MainRouter() {
 
       {/* 4. Page Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
-        {renderCurrentView()}
+        <LazyErrorBoundary key={currentView}>
+          <Suspense
+            fallback={
+              <div role="status" className="bg-white rounded-2xl border border-gray-200/90 p-8 text-center text-sm text-gray-500">
+                Carregando painel...
+              </div>
+            }
+          >
+            {renderCurrentView()}
+          </Suspense>
+        </LazyErrorBoundary>
       </main>
 
       {/* 5. Complete Footer */}

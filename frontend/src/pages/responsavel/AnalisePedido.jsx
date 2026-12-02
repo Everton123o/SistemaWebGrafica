@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useApp } from '../../context/useApp';
+import { useCatalog, useNavigation, useOrders, useToastActions } from '../../context/useApp';
 import { OrderStatusBadge, ArtStatusBadge } from '../../components/common/Badge';
 import { OrderTimeline } from '../../components/shared/OrderTimeline';
 import { Modal } from '../../components/common/Modal';
@@ -21,16 +21,18 @@ import {
 export function AnalisePedido() {
   const {
     orders,
-    settings,
-    selectedOrderId,
-    navigateTo,
+    ordersLoading,
+    ordersError,
+    reloadOrders,
     requestCorrection,
     approveArtwork,
     releaseToProduction,
     confirmPayment,
-    downloadArtwork,
-    addToast
-  } = useApp();
+    downloadArtwork
+  } = useOrders();
+  const { settings } = useCatalog();
+  const { selectedOrderId, navigateTo } = useNavigation();
+  const { addToast } = useToastActions();
 
   const order = orders.find(o => o.id === selectedOrderId) || orders[0];
   const artVersions = order?.artVersions || [];
@@ -89,7 +91,53 @@ export function AnalisePedido() {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [order?.dbId, latestArt?.artworkId, latestArt?.filename]);
-  if (!order) return null;
+  if (ordersLoading) {
+    return (
+      <div role="status" className="max-w-3xl mx-auto bg-white rounded-2xl border border-gray-200 p-8 text-center text-sm text-gray-500">
+        Carregando pedido para análise...
+      </div>
+    );
+  }
+
+  if (ordersError) {
+    return (
+      <div role="alert" className="max-w-3xl mx-auto bg-white rounded-2xl border border-rose-200 p-8 text-center space-y-3">
+        <p className="text-sm font-bold text-rose-700">{ordersError}</p>
+        <div className="flex items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={reloadOrders}
+            className="px-4 py-2 rounded-xl bg-brand-navy text-white text-xs font-bold"
+          >
+            Tentar novamente
+          </button>
+          <button
+            type="button"
+            onClick={() => navigateTo('resp-pedidos')}
+            className="px-4 py-2 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold"
+          >
+            Voltar para fila de pedidos
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!order) {
+    return (
+      <div className="max-w-3xl mx-auto bg-white rounded-2xl border border-gray-200 p-8 text-center space-y-3">
+        <p className="text-sm font-bold text-gray-800">Nenhum pedido selecionado ou encontrado.</p>
+        <p className="text-xs text-gray-500">Escolha um pedido na fila geral para iniciar a análise de pré-impressão.</p>
+        <button
+          type="button"
+          onClick={() => navigateTo('resp-pedidos')}
+          className="px-4 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark text-white text-xs font-bold transition"
+        >
+          Voltar para fila de pedidos
+        </button>
+      </div>
+    );
+  }
   const hasPendingCorrections = order.status === 'AGUARDANDO_CORRECAO';
   const canReleaseToProduction = order.status === 'APROVADO' && !hasPendingCorrections && order.payment?.status === 'PAGO';
   const quotationMarkupPercentage = Number(order.quotation?.markupPercentage ?? settings?.markupPercentage ?? 45);

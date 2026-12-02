@@ -1,14 +1,31 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/useApp';
+import { useCatalog } from '../../context/useApp';
 import { DollarSign, Sliders, Save, Percent } from 'lucide-react';
 
 export function AdminPrecos() {
-  const { settings, settingsLoaded, updateSettings } = useApp();
+  const { settings, settingsLoaded, settingsError, reloadSettings, updateSettings } = useCatalog();
 
   if (!settingsLoaded) {
     return (
-      <div className="max-w-4xl mx-auto bg-white rounded-2xl border border-gray-200/90 p-8 text-center text-sm text-gray-500">
+      <div role="status" className="max-w-4xl mx-auto bg-white rounded-2xl border border-gray-200/90 p-8 text-center text-sm text-gray-500">
         Carregando configurações...
+      </div>
+    );
+  }
+
+  if (settingsError || !settings) {
+    return (
+      <div role="alert" className="max-w-4xl mx-auto bg-white rounded-2xl border border-rose-200 p-8 text-center space-y-3 shadow-sm">
+        <p className="text-sm font-bold text-rose-700">
+          {settingsError || 'Não foi possível carregar as configurações de preços e pagamento.'}
+        </p>
+        <button
+          type="button"
+          onClick={reloadSettings}
+          className="px-4 py-2 rounded-xl bg-brand-navy hover:bg-brand-dark text-white text-xs font-bold transition"
+        >
+          Tentar novamente
+        </button>
       </div>
     );
   }
@@ -18,8 +35,6 @@ export function AdminPrecos() {
 
 function AdminPrecosForm({ settings, updateSettings }) {
   const [markupPercentage, setMarkupPercentage] = useState(settings.markupPercentage ?? 45);
-  const [uvVarnishFee, setUvVarnishFee] = useState(settings.uvVarnishFee ?? 35.00);
-  const [minUrgencyHours, setMinUrgencyHours] = useState(settings.minUrgencyHours ?? 24);
   const [pixKey, setPixKey] = useState(settings.pixKey ?? '');
   const [pixRecipient, setPixRecipient] = useState(settings.pixRecipient ?? '');
   const [isSaving, setIsSaving] = useState(false);
@@ -33,8 +48,8 @@ function AdminPrecosForm({ settings, updateSettings }) {
         markupPercentage: Number(markupPercentage),
         squareMeterLonaRate: Number(settings.squareMeterLonaRate ?? 38),
         thousandCoucheRate: Number(settings.thousandCoucheRate ?? 48),
-        uvVarnishFee: Number(uvVarnishFee),
-        minUrgencyHours: Number(minUrgencyHours),
+        uvVarnishFee: Number(settings.uvVarnishFee ?? 35),
+        minUrgencyHours: Number(settings.minUrgencyHours ?? 24),
         freeFileCheck: Boolean(settings.freeFileCheck),
         pixKey: pixKey.trim(),
         pixRecipient: pixRecipient.trim()

@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/useApp';
+import { useAdmin } from '../../context/useApp';
 import { Modal } from '../../components/common/Modal';
 import { formatDate } from '../../utils/brazilianFormats';
 import { Users, UserPlus, Edit2, Shield, Wrench, User, Power, Search } from 'lucide-react';
 
 export function AdminUsuarios() {
-  const { users, usersLoading, usersError, createUserFromApi, editUserFromApi, setUserActiveFromApi } = useApp();
+  const { users, usersLoading, usersError, reloadUsers, createUserFromApi, editUserFromApi, setUserActiveFromApi } = useAdmin();
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUserId, setEditingUserId] = useState(null);
@@ -110,8 +110,19 @@ export function AdminUsuarios() {
           </span>
         </div>
 
-        {usersLoading && <p className="mt-3 text-xs text-gray-500">Carregando usuários do banco de dados...</p>}
-        {usersError && <p role="alert" className="mt-3 text-xs text-rose-600">Não foi possível carregar os usuários: {usersError}</p>}
+        {usersLoading && <p role="status" className="mt-3 text-xs text-gray-500">Carregando usuários do banco de dados...</p>}
+        {usersError && (
+          <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-600">
+            <span>Não foi possível carregar os usuários: {usersError}</span>
+            <button
+              type="button"
+              onClick={reloadUsers}
+              className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold transition"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Users Table */}
@@ -129,7 +140,19 @@ export function AdminUsuarios() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {filteredUsers.map((user) => {
+              {filteredUsers.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-8 px-4 text-center text-gray-500">
+                    {usersLoading
+                      ? 'Carregando usuários...'
+                      : usersError
+                        ? 'Não foi possível exibir os usuários.'
+                        : users.length === 0
+                          ? 'Nenhum usuário cadastrado ainda.'
+                          : 'Nenhum usuário encontrado para o filtro informado.'}
+                  </td>
+                </tr>
+              ) : filteredUsers.map((user) => {
                 const isActive = user.status === 'ATIVO';
 
                 return (

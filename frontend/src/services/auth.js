@@ -5,18 +5,25 @@ const CSRF_KEY = 'printpro_csrf_token';
 let expiryTimer;
 
 export const getToken = () => {
-  const cached = sessionStorage.getItem(CSRF_KEY);
-  if (cached) return cached;
-  if (typeof document !== 'undefined') {
+  if (typeof document !== 'undefined' && typeof document.cookie === 'string') {
     const match = document.cookie.match(/(?:^|; )printpro_csrf=([^;]+)/);
-    return match ? decodeURIComponent(match[1]) : null;
+    if (match) {
+      const cookieToken = decodeURIComponent(match[1]);
+      if (cookieToken) {
+        sessionStorage.setItem(CSRF_KEY, cookieToken);
+        return cookieToken;
+      }
+    }
   }
-  return null;
+  return sessionStorage.getItem(CSRF_KEY);
 };
 export function clearToken() {
   clearTimeout(expiryTimer);
   sessionStorage.removeItem(CSRF_KEY);
   sessionStorage.removeItem('printpro_token_expiry');
+  if (typeof document !== 'undefined' && typeof document.cookie === 'string') {
+    document.cookie = 'printpro_csrf=; Max-Age=0; path=/; SameSite=Strict';
+  }
   if (typeof localStorage !== 'undefined') {
     Object.keys(localStorage).filter((key) => key.startsWith('printpro_'))
       .forEach((key) => localStorage.removeItem(key));
@@ -33,6 +40,7 @@ export function saveToken(token, expiresIn) {
   if (token) sessionStorage.setItem(CSRF_KEY, token);
   sessionStorage.setItem('printpro_token_expiry', String(Date.now() + expiresIn * 1000));
   expiryTimer = setTimeout(expire, expiresIn * 1000);
+  expiryTimer?.unref?.();
 }
 
 export function mapUser(user) {
@@ -119,8 +127,9 @@ export const authApi = {
   logout: () => apiRequest('/auth/logout', { method: 'POST' }),
   me: async () => {
     const user = await apiRequest('/auth/me');
-    let expiry = Number(sessionStorage.getItem('printpro_token_expiry'));
-    if (!Number.isFinite(expiry)) {
+    const rawExpiry = sessionStorage.getItem('printpro_token_expiry');
+    let expiry = rawExpiry !== null && rawExpiry !== '' ? Number(rawExpiry) : NaN;
+    if (!Number.isFinite(expiry) || expiry <= 0) {
       expiry = Date.now() + 15 * 60 * 1000;
       sessionStorage.setItem('printpro_token_expiry', String(expiry));
     }
@@ -128,6 +137,7 @@ export const authApi = {
     if (remaining <= 0) { expire(); throw new Error('Sessão expirada.'); }
     clearTimeout(expiryTimer);
     expiryTimer = setTimeout(expire, remaining);
+    expiryTimer?.unref?.();
     return user;
   }
 };
