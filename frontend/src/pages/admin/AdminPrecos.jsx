@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/useApp';
-import { DollarSign, Sliders, Save, Percent, ShieldCheck } from 'lucide-react';
+import { DollarSign, Sliders, Save, Percent } from 'lucide-react';
 
 export function AdminPrecos() {
   const { settings, settingsLoaded, updateSettings } = useApp();
@@ -20,7 +20,6 @@ function AdminPrecosForm({ settings, updateSettings }) {
   const [markupPercentage, setMarkupPercentage] = useState(settings.markupPercentage ?? 45);
   const [uvVarnishFee, setUvVarnishFee] = useState(settings.uvVarnishFee ?? 35.00);
   const [minUrgencyHours, setMinUrgencyHours] = useState(settings.minUrgencyHours ?? 24);
-  const [freeFileCheck, setFreeFileCheck] = useState(settings.freeFileCheck !== false);
   const [pixKey, setPixKey] = useState(settings.pixKey ?? '');
   const [pixRecipient, setPixRecipient] = useState(settings.pixRecipient ?? '');
   const [isSaving, setIsSaving] = useState(false);
@@ -36,7 +35,7 @@ function AdminPrecosForm({ settings, updateSettings }) {
         thousandCoucheRate: Number(settings.thousandCoucheRate ?? 48),
         uvVarnishFee: Number(uvVarnishFee),
         minUrgencyHours: Number(minUrgencyHours),
-        freeFileCheck,
+        freeFileCheck: Boolean(settings.freeFileCheck),
         pixKey: pixKey.trim(),
         pixRecipient: pixRecipient.trim()
       });
@@ -54,10 +53,10 @@ function AdminPrecosForm({ settings, updateSettings }) {
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
               <DollarSign className="w-6 h-6 text-emerald-600" />
-              Configuração de Preços, Insumos e Margens
+              Configuracao de Margem e Pagamento
             </h1>
             <p className="text-xs sm:text-sm text-gray-500 mt-1">
-              Defina os parâmetros globais utilizados pelo simulador da loja e pela formação de orçamentos da gráfica.
+              Defina a margem geral e os dados para recebimento via Pix.
             </p>
           </div>
 
@@ -98,31 +97,6 @@ function AdminPrecosForm({ settings, updateSettings }) {
               <span>150% (Alta Margem)</span>
             </div>
           </div>
-        </div>
-
-        <div className="rounded-2xl border border-cyan-200 bg-cyan-50 p-4 text-xs text-cyan-950">
-          <p className="font-bold">Custos de material e tamanhos são configurados em cada serviço.</p>
-          <p className="mt-1">No Catálogo de Serviços, edite ou crie um produto para definir tamanhos, dimensões, consumo de insumo e custo por unidade de cada variante. O orçamento usa o maior valor entre o preço base e o custo configurado com a margem abaixo.</p>
-        </div>
-
-        {/* Card 2: Políticas Comerciais */}
-        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-3 text-xs">
-          <h2 className="font-bold text-gray-800 uppercase tracking-wider flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span>2. Políticas de Pré-Impressão & Checagem</span>
-          </h2>
-
-          <label className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-gray-50 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={freeFileCheck}
-              onChange={(e) => setFreeFileCheck(e.target.checked)}
-              className="rounded text-brand-navy focus:ring-brand-cyan"
-            />
-            <span className="font-semibold text-gray-800">
-              Checagem profissional técnica gratuita para todos os pedidos (Política PrintPro)
-            </span>
-          </label>
         </div>
 
         <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-3">
