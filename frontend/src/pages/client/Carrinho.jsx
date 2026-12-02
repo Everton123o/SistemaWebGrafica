@@ -5,7 +5,7 @@ import { Modal } from '../../components/common/Modal';
 import { ShoppingCart, Trash2, ArrowRight, ArrowLeft, MapPin, LoaderCircle } from 'lucide-react';
 
 export function Carrinho() {
-  const { cart, removeFromCart, clearCart, createOrder } = useOrders();
+  const { cart, cartLoading, removeFromCart, clearCart, createOrder } = useOrders();
   const { navigateTo } = useNavigation();
   const { addToast } = useToastActions();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -13,9 +13,10 @@ export function Carrinho() {
 
   const subtotal = cart.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
   const total = subtotal;
+  const hasMissingArtFile = cart.some(item => item.file?.missingRaw);
 
   const handleFinalizeOrders = async () => {
-    if (isSubmitting || cart.length === 0) return;
+    if (isSubmitting || cart.length === 0 || hasMissingArtFile) return;
     setIsSubmitting(true);
     let createdCount = 0;
 
@@ -46,7 +47,7 @@ export function Carrinho() {
         addToast(`${createdCount} pedido(s) criado(s) e enviado(s) para análise!`, 'success');
         navigateTo('meus-pedidos');
       } else if (createdCount > 0) {
-        cart.slice(0, createdCount).forEach(item => removeFromCart(item.cartId));
+        cart.slice(0, createdCount).forEach(item => removeFromCart(item.cartId, { silent: true }));
         addToast(`${createdCount} pedido(s) enviado(s), mas houve erro nos itens restantes.`, 'warning');
       }
     } finally {
@@ -71,14 +72,20 @@ export function Carrinho() {
         </h1>
       </div>
 
-      {cart.length > 0 ? (
+      {cartLoading ? (
+        <div role="status" className="bg-white rounded-2xl border border-gray-200 p-12 text-center text-xs text-gray-500">
+          Recuperando itens do seu carrinho...
+        </div>
+      ) : cart.length > 0 ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Cart Items List */}
           <div className="lg:col-span-7 space-y-3">
             {cart.map(item => (
               <div
                 key={item.cartId}
-                className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm flex items-center justify-between gap-4"
+                className={`bg-white rounded-2xl border p-4 shadow-sm flex items-center justify-between gap-4 ${
+                  item.file?.missingRaw ? 'border-rose-300 bg-rose-50/30' : 'border-gray-200'
+                }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <img
@@ -94,9 +101,15 @@ export function Carrinho() {
                       {item.specsSummary || 'Especificações personalizadas'}
                     </p>
                     {item.file && (
-                      <p className="text-[11px] text-emerald-600 font-medium truncate">
-                        Arte: {item.file.name}
-                      </p>
+                      item.file.missingRaw ? (
+                        <p className="text-[11px] text-rose-600 font-semibold">
+                          Arquivo de arte indisponível nesta sessão — remova o item e adicione novamente.
+                        </p>
+                      ) : (
+                        <p className="text-[11px] text-emerald-600 font-medium truncate">
+                          Arte: {item.file.name}
+                        </p>
+                      )
                     )}
                     <span className="text-xs font-bold text-brand-navy block mt-1">
                       {formatCurrency(item.price)}
@@ -157,11 +170,17 @@ export function Carrinho() {
                 </span>
               </div>
 
+              {hasMissingArtFile && (
+                <p role="alert" className="text-xs text-rose-600 font-semibold bg-rose-50 border border-rose-200 rounded-xl p-3">
+                  Um ou mais itens perderam o arquivo de arte anexo. Remova-os e adicione novamente antes de finalizar.
+                </p>
+              )}
+
               {/* Checkout Button */}
               <button
                 type="button"
                 onClick={() => setIsConfirmOpen(true)}
-                disabled={isSubmitting}
+                disabled={isSubmitting || hasMissingArtFile}
                 className="w-full py-3.5 px-4 rounded-xl bg-[#ffdd00] hover:bg-[#ffe633] disabled:opacity-60 text-gray-950 font-black text-xs sm:text-sm transition-all transform hover:scale-[1.02] shadow-md flex items-center justify-center gap-2"
               >
                 {isSubmitting ? (

@@ -101,9 +101,10 @@ F) Node.js Test Runner (`node --test`)
    - Para que serve: Execução de testes unitários nativos do Node.js sem
      instalar frameworks externos de teste.
    - O que está sendo usado: `npm test` executa
-     `node --test src/services/auth.test.js src/utils/brazilianFormats.test.js src/context/contextRefs.test.js`,
+     `node --test src/services/auth.test.js src/utils/brazilianFormats.test.js src/utils/cartStorage.test.js src/context/contextRefs.test.js src/App.test.js`,
      validando login, restauração de sessão, tratamento de 401/rede, mapeamento
-     de papéis, limpeza de tokens, helpers puros de contexto e utilitários de
+     de papéis, limpeza de tokens, persistência do carrinho (`cartStorage`),
+     helpers puros de contexto, code splitting em `App.jsx` e utilitários de
      formatação/validação brasileira (moeda BRL, datas, máscaras e dígitos
      verificadores de CPF/CNPJ).
    - Por que `node --test` e não Jest?
@@ -153,7 +154,9 @@ responsabilidade dentro de `frontend/src/`:
 
   src/
    ├── main.jsx          -> Ponto de entrada (monta React no #root com StrictMode)
-   ├── App.jsx           -> Composição global (AppProvider + MainRouter + Layout)
+   ├── App.jsx           -> Composição global (AppProvider + MainRouter com
+   │                        `React.lazy`/`Suspense` + `LazyErrorBoundary` + Layout)
+   ├── App.test.js       -> Teste de regressão do carregamento sob demanda em App.jsx
    ├── index.css         -> Diretivas Tailwind e estilos globais
    ├── context/
    │    ├── AppContext.jsx        -> Compositor de topo (`AppProvider`) que
@@ -188,6 +191,9 @@ responsabilidade dentro de `frontend/src/`:
         ├── brazilianFormats.js      -> Máscaras e validações (CPF, CNPJ, CEP,
         │                               telefone, e-mail, moeda BRL, datas)
         ├── brazilianFormats.test.js -> Testes unitários de formatação/validação
+        ├── cartStorage.js           -> Persistência do carrinho por usuário via
+        │                               IndexedDB (suporte a File/Blob)
+        ├── cartStorage.test.js      -> Testes unitários de isolamento/hidratação
         └── download.js              -> Helper `triggerBlobDownload` para download
                                         de arquivos via Blob URL
 
@@ -256,12 +262,17 @@ Roteamento (Estado + Hash URL):
    - Nota de segurança: A autorização real continua garantida no backend; o
      guard no frontend melhora UX e evita exposição acidental de telas.
 
-5) Observer / Event-Driven para Sessão Expirada
+5) Observer / Event-Driven para Sessão Expirada e Revalidação entre Abas
    - Quando a API responde `401` ou o timer de expiração zera, `expire()` em
-     `src/services/auth.js` limpa os dados locais e dispara
-     `window.dispatchEvent(new Event('auth:expired'))`.
-   - O `AppContext` escuta esse evento e limpa usuário, carrinho, pedidos e
+     `src/services/auth.js` limpa os dados locais (incluindo `printpro_csrf`) e
+     dispara `window.dispatchEvent(new Event('auth:expired'))`.
+   - O `AuthContext` escuta esse evento e limpa o usuário atual (incrementando
+     `sessionVersion`, o que isola pedidos/carrinho/dados administrativos) e
      redireciona para o login de forma desacoplada.
+   - Além disso, o `AuthContext` revalida a sessão via `/auth/me` no evento
+     `visibilitychange` ao retornar para a aba, sincronizando logout/expiração
+     entre abas sem perder a restauração em novas abas enquanto o cookie
+     `HttpOnly` (`printpro_access`) estiver válido.
 
 6) Composição de Layout (Shell Pattern)
    - Em `App.jsx`, telas de autenticação (`login`, `cadastro`) renderizam em
@@ -275,15 +286,17 @@ Roteamento (Estado + Hash URL):
 --------------------------------------------------------------------------------
 1) Segurança contra XSS e Roubo de Token:
    - O JWT de acesso (`printpro_access`) fica em cookie `HttpOnly` definido pelo
-     backend — o JavaScript do frontend NÃO tem acesso ao JWT (proteção contra
-     XSS).
-   - No login/cadastro, chaves antigas `printpro_*` do `localStorage` de sessão
-     são limpas.
+     backend com `SameSite=Strict` — o JavaScript do frontend NÃO tem acesso ao
+     JWT (proteção contra XSS).
+   - No login/cadastro/expiração, chaves `printpro_*` do `localStorage` são
+     limpas. Ao abrir uma nova aba, a sessão é restaurada via `/auth/me` com os
+     cookies válidos e timer próprio da aba.
 
 2) Proteção contra CSRF (Double Submit Cookie):
-   - Para requisições que alteram estado (`POST`, `PATCH`, etc.), `apiRequest`
-     lê o token CSRF (`printpro_csrf` via `sessionStorage` ou cookie) e envia
-     no cabeçalho `X-CSRF-Token`, validado pelo middleware do FastAPI.
+   - Para requisições que alteram estado (`POST`, `PATCH`, `PUT`, etc.),
+     `apiRequest` prioriza o cookie `printpro_csrf` mais recente (`SameSite=Strict`)
+     sincronizado com `sessionStorage` e envia no cabeçalho `X-CSRF-Token`,
+     validado pelo middleware do FastAPI (evitando dessincronização entre abas).
 
 3) Resiliência de Rede e Tratamento de Erros:
    - Timeout fixo de 15s (`AbortSignal.timeout(15000)`).
@@ -306,8 +319,24 @@ Roteamento (Estado + Hash URL):
 6) Higiene de Código e Testes:
    - Linter estático (`oxlint`) garantindo regras de hooks do React e
      separação de exports (`useApp.js`).
-   - Testes automatizados para a camada crítica de autenticação (`auth.test.js`)
-     e utilitários de formatação/validação (`brazilianFormats.test.js`).
+   - Testes automatizados para autenticação (`auth.test.js`), utilitários de
+     formatação/validação (`brazilianFormats.test.js`), persistência do carrinho
+     (`cartStorage.test.js`), helpers de contexto (`contextRefs.test.js`) e
+     code splitting (`App.test.js`).
+
+7) Otimização de Bundle (Code Splitting):
+   - Os painéis administrativos (`pages/admin/*`) e do responsável
+     (`pages/responsavel/*`) são carregados sob demanda em `src/App.jsx` via
+     `React.lazy` + `Suspense` com fallback acessível (`role="status"`) e
+     `LazyErrorBoundary` (`role="alert"` com recarregamento em caso de falha
+     de chunk), mantendo o carregamento inicial da loja leve.
+
+8) Persistência do Carrinho por Usuário (IndexedDB):
+   - Em `src/utils/cartStorage.js`, os itens do carrinho (incluindo arquivos
+     binários `File`/`Blob` de arte) são armazenados no IndexedDB
+     (`printpro_cart_db`) de forma isolada por `userId`, sem uso de
+     `localStorage`, preservando o carrinho entre recarregamentos e sessões de
+     login e tratando defensivamente arquivos ausentes (`missingRaw`).
 
 
 --------------------------------------------------------------------------------
@@ -324,26 +353,10 @@ usuários e configurações. Para evoluir com ainda mais maturidade, considere:
      - Próximo passo (opcional): Migrar para `react-router-dom` caso haja
        necessidade de URLs limpas com parâmetros dinâmicos (ex.: `/pedidos/:id`).
 
-  2) Persistir o carrinho (`cart`) entre sessões
-     - `mockData.js` foi removido e todos os estados globais (`services`,
-       `orders`, `users`, `clients`, `settings`) iniciam vazios/não carregados
-       com placeholders de carregamento, estados vazios e alertas de erro com
-       botão de recarregamento (`reload*`).
-     - O `localStorage` não é usado para dados de negócio (apenas limpo na
-       inicialização/expiração).
-     - Próximo passo (opcional): Caso desejado, persistir o carrinho (`cart`)
-       no backend ou em armazenamento dedicado por usuário autenticado, já que
-       atualmente vive em memória da sessão.
-
-  3) Ampliar cobertura de testes e tipagem
+  2) Ampliar cobertura de testes e tipagem
      - Adicionar testes de componentes/fluxos com Vitest + React Testing
        Library (ex.: fluxo de Login, NovoPedido e Cadastro).
      - Avaliar adoção gradual de TypeScript (ou JSDoc tipado) para garantir
        contratos estritos entre mappers e componentes.
-
-  4) Build e Otimização (Code Splitting)
-     - Usar `React.lazy` + `Suspense` para carregar painéis de `admin` e
-       `responsavel` sob demanda, mantendo o carregamento inicial da loja
-       ainda mais leve.
 
 ================================================================================

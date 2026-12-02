@@ -92,3 +92,98 @@ test('mockData.js is removed and AppContext does not reference mockData', () => 
   const appContextSource = fs.readFileSync(new URL('../context/AppContext.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(appContextSource, /mockData|INITIAL_(?:SERVICES|ORDERS|USERS|CLIENTS|SETTINGS)/);
 });
+
+function createMockDocument(initialCookie = '') {
+  let cookieJar = initialCookie;
+  return {
+    get cookie() {
+      return cookieJar;
+    },
+    set cookie(value) {
+      if (String(value).includes('printpro_csrf=') && String(value).includes('Max-Age=0')) {
+        cookieJar = cookieJar
+          .split('; ')
+          .filter(part => part && !part.startsWith('printpro_csrf='))
+          .join('; ');
+      } else {
+        cookieJar = value;
+      }
+    }
+  };
+}
+
+test('restores session in a new tab using CSRF cookie without triggering false expiry', async () => {
+  const previousDocument = globalThis.document;
+  storage.clear();
+  globalThis.document = createMockDocument('printpro_csrf=tab-csrf-token');
+  let expired = false;
+  const onExpired = () => { expired = true; };
+  window.addEventListener('auth:expired', onExpired);
+
+  try {
+    assert.equal(getToken(), 'tab-csrf-token');
+
+    globalThis.fetch = async (url, options) => {
+      if (url === '/api/auth/me') {
+        assert.equal(options.credentials, 'include');
+        return new Response(JSON.stringify({ id: 7, role: 'client', is_active: true }), { status: 200 });
+      }
+      assert.equal(url, '/api/orders');
+      assert.equal(options.headers['X-CSRF-Token'], 'tab-csrf-token');
+      return new Response(JSON.stringify({ id: 1, code: 'PRP-1', specs: {} }), { status: 201 });
+    };
+
+    const user = await authApi.me();
+    assert.equal(user.id, 7);
+    assert.equal(expired, false);
+    assert.ok(Number(storage.get('printpro_token_expiry')) > Date.now());
+
+    await orderApi.create({ serviceId: 1, specs: {} });
+  } finally {
+    window.removeEventListener('auth:expired', onExpired);
+    clearToken();
+    storage.clear();
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+  }
+});
+
+test('authApi.me rejects and fires auth:expired when sessionStorage expiry is in the past', async () => {
+  storage.clear();
+  saveToken('active-csrf', 60);
+  storage.set('printpro_token_expiry', String(Date.now() - 1000));
+  let expired = false;
+  const onExpired = () => { expired = true; };
+  window.addEventListener('auth:expired', onExpired);
+
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({ id: 7, role: 'client', is_active: true }), { status: 200 });
+    await assert.rejects(authApi.me(), /Sessão expirada/);
+    assert.equal(getToken(), null);
+    assert.equal(expired, true);
+  } finally {
+    window.removeEventListener('auth:expired', onExpired);
+    clearToken();
+    storage.clear();
+  }
+});
+
+test('getToken prefers rotated document cookie and clearToken expires printpro_csrf cookie', () => {
+  const previousDocument = globalThis.document;
+  storage.clear();
+  storage.set('printpro_csrf_token', 'stale-tab-token');
+  globalThis.document = createMockDocument('other=1; printpro_csrf=rotated-cookie-token');
+
+  try {
+    assert.equal(getToken(), 'rotated-cookie-token');
+    assert.equal(storage.get('printpro_csrf_token'), 'rotated-cookie-token');
+
+    clearToken();
+    assert.equal(globalThis.document.cookie, 'other=1');
+    assert.equal(getToken(), null);
+  } finally {
+    storage.clear();
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+  }
+});

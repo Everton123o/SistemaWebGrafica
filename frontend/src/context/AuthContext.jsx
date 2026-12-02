@@ -56,6 +56,30 @@ export function AuthProvider({ children }) {
     };
   }, [setCurrentView, setSelectedOrderId]);
 
+  useEffect(() => {
+    if (!currentUser || typeof document === 'undefined') return undefined;
+    let active = true;
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      authApi.me()
+        .then((rawUser) => {
+          if (!active) return;
+          try {
+            setCurrentUser(mapUser(rawUser));
+          } catch {
+            clearToken();
+            window.dispatchEvent(new Event('auth:expired'));
+          }
+        })
+        .catch(() => {});
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [currentUser]);
+
   const startSession = useCallback((result) => {
     const user = mapUser(result.user);
     saveToken(result.csrf_token, result.expires_in);

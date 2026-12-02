@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { artworkApi, orderApi } from '../services/auth.js';
 import { triggerBlobDownload } from '../utils/download.js';
+import { clearUserCart, loadUserCart, saveUserCart } from '../utils/cartStorage.js';
 import { OrderContext, serializeArtVersions } from './contextRefs';
 import { useAuth, useNavigation, useToastActions } from './useApp';
 
@@ -11,7 +12,7 @@ export function OrderProvider({ children }) {
 
   const [ordersState, setOrdersState] = useState({ ownerKey: null, items: [], error: '' });
   const [ordersReloadTick, setOrdersReloadTick] = useState(0);
-  const [cartState, setCartState] = useState({ ownerKey: null, items: [] });
+  const [cartState, setCartState] = useState({ loadKey: null, items: [] });
 
   const orderFetchKey = currentUser
     ? `${sessionVersion}:${currentUser.id}:${currentUser.role}:${ordersReloadTick}`
@@ -23,11 +24,13 @@ export function OrderProvider({ children }) {
   const ordersLoading = Boolean(orderFetchKey && ordersState.ownerKey !== orderFetchKey);
   const ordersError = orderFetchKey && ordersState.ownerKey === orderFetchKey ? ordersState.error : '';
 
-  const cartOwnerKey = currentUser ? `${sessionVersion}:${currentUser.id}` : null;
+  const userCartKey = currentUser?.id != null ? String(currentUser.id) : null;
+  const cartLoadKey = currentUser?.id != null ? `${sessionVersion}:${currentUser.id}` : null;
   const cart = useMemo(
-    () => (cartOwnerKey && cartState.ownerKey === cartOwnerKey ? cartState.items : []),
-    [cartOwnerKey, cartState.ownerKey, cartState.items]
+    () => (cartLoadKey && cartState.loadKey === cartLoadKey ? cartState.items : []),
+    [cartLoadKey, cartState.loadKey, cartState.items]
   );
+  const cartLoading = Boolean(cartLoadKey && cartState.loadKey !== cartLoadKey);
 
   const reloadOrders = useCallback(() => setOrdersReloadTick(t => t + 1), []);
 
@@ -56,6 +59,30 @@ export function OrderProvider({ children }) {
       });
     return () => { active = false; };
   }, [orderFetchKey]);
+
+  useEffect(() => {
+    if (!cartLoadKey || !userCartKey) return undefined;
+    let active = true;
+    loadUserCart(userCartKey)
+      .then((loadedItems) => {
+        if (!active) return;
+        setCartState((prev) => {
+          if (prev.loadKey === cartLoadKey && prev.items.length > 0) {
+            const merged = [...loadedItems, ...prev.items];
+            saveUserCart(userCartKey, merged).catch(() => {});
+            return { loadKey: cartLoadKey, items: merged };
+          }
+          return { loadKey: cartLoadKey, items: loadedItems };
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        setCartState((prev) => (
+          prev.loadKey === cartLoadKey ? prev : { loadKey: cartLoadKey, items: [] }
+        ));
+      });
+    return () => { active = false; };
+  }, [cartLoadKey, userCartKey]);
 
   const operatorName = currentUser?.name || 'Operador da Gráfica';
 
@@ -436,24 +463,29 @@ export function OrderProvider({ children }) {
 
   const addToCart = useCallback((item) => {
     const nextItem = { ...item, cartId: Date.now() + Math.random() };
-    setCartState(prev => ({
-      ownerKey: cartOwnerKey,
-      items: prev.ownerKey === cartOwnerKey ? [...prev.items, nextItem] : [nextItem]
-    }));
+    setCartState((prev) => {
+      const nextItems = prev.loadKey === cartLoadKey ? [...prev.items, nextItem] : [nextItem];
+      if (userCartKey) saveUserCart(userCartKey, nextItems).catch(() => {});
+      return { loadKey: cartLoadKey, items: nextItems };
+    });
     addToast(`Item "${item.name}" adicionado ao carrinho!`, 'success');
-  }, [cartOwnerKey, addToast]);
+  }, [cartLoadKey, userCartKey, addToast]);
 
-  const removeFromCart = useCallback((cartId) => {
-    setCartState(prev => ({
-      ownerKey: cartOwnerKey,
-      items: prev.ownerKey === cartOwnerKey ? prev.items.filter(item => item.cartId !== cartId) : []
-    }));
-    addToast('Item removido do carrinho.', 'info');
-  }, [cartOwnerKey, addToast]);
+  const removeFromCart = useCallback((cartId, { silent = false } = {}) => {
+    setCartState((prev) => {
+      const nextItems = prev.loadKey === cartLoadKey
+        ? prev.items.filter(item => item.cartId !== cartId)
+        : [];
+      if (userCartKey) saveUserCart(userCartKey, nextItems).catch(() => {});
+      return { loadKey: cartLoadKey, items: nextItems };
+    });
+    if (!silent) addToast('Item removido do carrinho.', 'info');
+  }, [cartLoadKey, userCartKey, addToast]);
 
   const clearCart = useCallback(() => {
-    setCartState({ ownerKey: cartOwnerKey, items: [] });
-  }, [cartOwnerKey]);
+    setCartState({ loadKey: cartLoadKey, items: [] });
+    if (userCartKey) clearUserCart(userCartKey).catch(() => {});
+  }, [cartLoadKey, userCartKey]);
 
   const value = useMemo(
     () => ({
@@ -462,6 +494,7 @@ export function OrderProvider({ children }) {
       ordersError,
       reloadOrders,
       cart,
+      cartLoading,
       uploadArtwork,
       downloadArtwork,
       createOrder,
@@ -484,6 +517,7 @@ export function OrderProvider({ children }) {
       ordersError,
       reloadOrders,
       cart,
+      cartLoading,
       uploadArtwork,
       downloadArtwork,
       createOrder,
